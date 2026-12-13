@@ -173,7 +173,7 @@ export function StepVerifyCV({ cvData, onNext, onBack }: StepVerifyCVProps) {
                     size="lg"
                     className="rounded-xl px-8 font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 relative z-50"
                 >
-                    Mặt sau
+                    Quay lại
                 </Button>
                 <Button
                     onClick={() => onNext(formData)}

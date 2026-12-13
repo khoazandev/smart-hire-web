@@ -7,9 +7,9 @@ export function Footer() {
     const footerLinks = {
         "Tính năng": [
             { label: "AI Resume Builder", href: "/cv-builder" },
-            { label: "AI Cover Letter", href: "/cover-letter" },
+            { label: "AI Cover Letter", href: "/ai-cover-letter-generator" },
             { label: "AI Tìm Việc", href: "/jobs" },
-            { label: "ATS Checker", href: "/ats-checker" }
+            { label: "ATS Checker", href: "/cv-analysis" }
         ],
         "SmartHire": [
             { label: "Về Chúng Tôi", href: "/about" },
@@ -73,13 +73,13 @@ export function Footer() {
                 <div className="pt-8 border-t border-[rgba(145,158,171,0.2)] flex flex-col md:flex-row justify-between items-center gap-4">
                     <p className="text-sm text-[#637381] dark:text-[#919EAB] font-medium">&copy; 2026 SmartHire. All rights reserved.</p>
                     <div className="flex items-center gap-4">
-                        <Link href="#" className="text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white transition-colors">
+                        <Link href="#" aria-label="Twitter" className="text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white transition-colors">
                             <Twitter className="w-5 h-5" />
                         </Link>
-                        <Link href="#" className="text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white transition-colors">
+                        <Link href="#" aria-label="LinkedIn" className="text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white transition-colors">
                             <Linkedin className="w-5 h-5" />
                         </Link>
-                        <Link href="#" className="text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white transition-colors">
+                        <Link href="#" aria-label="GitHub" className="text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white transition-colors">
                             <Github className="w-5 h-5" />
                         </Link>
                     </div>

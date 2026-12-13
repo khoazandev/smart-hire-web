@@ -4,7 +4,8 @@ import {
 dashboardApi,
 type HrDashboardOverview,
 } from "@/features/employer/api/dashboard-api";
-import { useCallback,useEffect,useState } from "react";
+import { getErrorMessage } from "@/shared/lib/api-error";
+import { useCallback,useEffect,useRef,useState } from "react";
 
 interface UseDashboardOverviewReturn {
     data: HrDashboardOverview | null;
@@ -21,26 +22,33 @@ export function useDashboardOverview(): UseDashboardOverviewReturn {
     const [data, setData] = useState<HrDashboardOverview | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const reqIdRef = useRef(0);
 
     const load = useCallback(async () => {
+        const reqId = ++reqIdRef.current;
         setIsLoading(true);
         setError(null);
         try {
             const result = await dashboardApi.getOverview();
-            setData(result);
+            if (reqId === reqIdRef.current) {
+                setData(result);
+            }
         } catch (err: unknown) {
-            const msg =
-                err instanceof Error
-                    ? err.message
-                    : "Không thể tải dữ liệu dashboard";
-            setError(msg);
+            if (reqId === reqIdRef.current) {
+                setError(getErrorMessage(err, "Không thể tải dữ liệu dashboard"));
+            }
         } finally {
-            setIsLoading(false);
+            if (reqId === reqIdRef.current) {
+                setIsLoading(false);
+            }
         }
     }, []);
 
     useEffect(() => {
         load();
+        return () => {
+            reqIdRef.current += 1;
+        };
     }, [load]);
 
     return { data, isLoading, error, refetch: load };

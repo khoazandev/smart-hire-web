@@ -9,7 +9,9 @@ import { useEffect } from "react";
  */
 export function MockInit() {
   useEffect(() => {
-    installMockInterceptor();
+    if (process.env.NEXT_PUBLIC_ENABLE_MOCK === "true") {
+      installMockInterceptor();
+    }
   }, []);
 
   return null;

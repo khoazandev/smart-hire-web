@@ -11,12 +11,10 @@
  * ═══════════════════════════════════════════════════════════
  */
 
-import { tokenStorage } from "@/features/auth/lib/token-storage";
+import { clearSessionCookie, tokenStorage } from "@/features/auth/lib/token-storage";
+import { BASE_PATH, withBasePath } from "@/shared/utils/sanitize";
 import axios,{ type AxiosError,type InternalAxiosRequestConfig } from "axios";
 import { ApiError } from "./api-error";
-
-// ─── Constants ───────────────────────────────────────────
-const SESSION_STORAGE_KEY = "smarthire-session";
 
 // ─── Axios Instance ──────────────────────────────────────
 export const apiClient = axios.create({
@@ -36,8 +34,10 @@ apiClient.interceptors.request.use(
       requestUrl.includes("/auth/login") ||
       requestUrl.includes("/auth/register") ||
       requestUrl.includes("/auth/refresh-token") ||
+      requestUrl.includes("/auth/oauth/exchange") ||
       requestUrl.includes("/auth/forgot-password") ||
-      requestUrl.includes("/auth/reset-password");
+      requestUrl.includes("/auth/reset-password") ||
+      requestUrl.includes("/auth/verify-reset-token");
 
     if (!isPublicAuthEndpoint) {
       const token = tokenStorage.getAccessToken();
@@ -82,9 +82,13 @@ function processQueue(error: unknown, token: string | null) {
 
 function clearSessionAndRedirect() {
   tokenStorage.clearTokens();
+  clearSessionCookie();
   if (typeof window !== "undefined") {
-    localStorage.removeItem(SESSION_STORAGE_KEY);
-    window.location.href = "/login";
+    const loginUrl = withBasePath("/login");
+    const pathname = window.location.pathname;
+    if (!pathname.endsWith("/login") && !pathname.endsWith("/admin-login")) {
+      window.location.href = loginUrl;
+    }
   }
 }
 
@@ -108,13 +112,21 @@ apiClient.interceptors.response.use(
 
     const { status, data } = error.response;
     const serverMessage = data?.message;
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
     // ── 401 — Attempt token refresh ──────────────────────
-    if (status === 401 && !originalRequest._retry) {
+    if (status === 401 && originalRequest && !originalRequest._retry) {
       // Don't attempt refresh for auth endpoints themselves
       const url = originalRequest.url ?? "";
-      if (url.includes("/auth/login") || url.includes("/auth/register") || url.includes("/auth/refresh-token")) {
+      if (
+        url.includes("/auth/login") ||
+        url.includes("/auth/register") ||
+        url.includes("/auth/refresh-token") ||
+        url.includes("/auth/oauth/exchange") ||
+        url.includes("/auth/forgot-password") ||
+        url.includes("/auth/reset-password") ||
+        url.includes("/auth/verify-reset-token")
+      ) {
         return Promise.reject(
           new ApiError("UNAUTHORIZED", 401, serverMessage ?? "Thông tin đăng nhập không chính xác.")
         );
@@ -122,6 +134,7 @@ apiClient.interceptors.response.use(
 
       if (isRefreshing) {
         // Another refresh is already in-flight — queue this request
+        originalRequest._retry = true;
         return new Promise<string>((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
@@ -138,20 +151,24 @@ apiClient.interceptors.response.use(
       const refreshToken = tokenStorage.getRefreshToken();
       if (!refreshToken) {
         isRefreshing = false;
-        processQueue(new Error("No refresh token"), null);
+        const expiredErr = new ApiError("UNAUTHORIZED", 401, "Phiên đăng nhập đã hết hạn.");
+        processQueue(expiredErr, null);
         clearSessionAndRedirect();
-        return Promise.reject(
-          new ApiError("UNAUTHORIZED", 401, "Phiên đăng nhập đã hết hạn.")
-        );
+        return Promise.reject(expiredErr);
       }
 
       try {
         // Call refresh endpoint directly with axios (not apiClient)
         // to avoid the interceptor loop
+        const refreshBase = (apiClient.defaults.baseURL ?? "/api").replace(/\/+$/, "");
         const refreshRes = await axios.post(
-          `${apiClient.defaults.baseURL}/auth/refresh-token`,
+          `${refreshBase}/auth/refresh-token`,
           { refreshToken },
-          { headers: { "Content-Type": "application/json" } }
+          {
+            timeout: 60_000,
+            withCredentials: true,
+            headers: { "Content-Type": "application/json" },
+          }
         );
 
         const newAccessToken = refreshRes.data?.data?.accessToken;
@@ -170,12 +187,15 @@ apiClient.interceptors.response.use(
         // Retry original request
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return apiClient(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-        clearSessionAndRedirect();
-        return Promise.reject(
-          new ApiError("UNAUTHORIZED", 401, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.")
+      } catch {
+        const expiredErr = new ApiError(
+          "UNAUTHORIZED",
+          401,
+          "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
         );
+        processQueue(expiredErr, null);
+        clearSessionAndRedirect();
+        return Promise.reject(expiredErr);
       } finally {
         isRefreshing = false;
       }
@@ -235,10 +255,32 @@ apiClient.interceptors.response.use(
  */
 export function getImageUrl(path: string | null | undefined): string | undefined {
   if (!path) return undefined;
-  if (path.startsWith("http") || path.startsWith("data:") || path.startsWith("blob:")) {
-    return path;
+  const trimmed = path.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return undefined;
+
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("blob:") ||
+    /^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,/i.test(trimmed)
+  ) {
+    return trimmed;
   }
-  
+
+  // Reject any other explicit URI scheme (e.g. javascript:, data:image/svg+xml, data:text/html)
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+    return undefined;
+  }
+
+  // Preserve local static public assets with Next.js basePath
+  if (
+    trimmed.startsWith("/assets/") ||
+    trimmed.startsWith("/screenshots/") ||
+    trimmed.startsWith(`${BASE_PATH}/`)
+  ) {
+    return withBasePath(trimmed);
+  }
+
   // Extract the server origin from NEXT_PUBLIC_API_URL
   // e.g. "http://localhost:8080/api/v1" → "http://localhost:8080"
   let baseUrl = "";
@@ -252,6 +294,9 @@ export function getImageUrl(path: string | null | undefined): string | undefined
     }
   }
 
-  const cleanPath = path.startsWith("/") ? path.substring(1) : path;
+  const cleanPath = trimmed.replace(/^\/+/, "");
+  if (cleanPath.startsWith("uploads/")) {
+    return `${baseUrl}/${cleanPath}`;
+  }
   return `${baseUrl}/uploads/${cleanPath}`;
 }

@@ -1,7 +1,8 @@
 "use client";
 
+import { getImageUrl } from "@/shared/lib/api-client";
 import { cn } from "@/shared/utils/cn";
-import { sanitizeHtml } from "@/shared/utils/sanitize";
+import { sanitizeHtml, toSafeHttpUrl } from "@/shared/utils/sanitize";
 import { motion } from "framer-motion";
 import {
 ArrowLeft,
@@ -35,6 +36,7 @@ export function JobDetail({ job }: JobDetailProps) {
 
     const formatDate = (dateStr: string) => {
         const date = new Date(dateStr);
+        if (Number.isNaN(date.getTime())) return "Không xác định";
         return date.toLocaleDateString("vi-VN", {
             day: "2-digit",
             month: "2-digit",
@@ -43,23 +45,27 @@ export function JobDetail({ job }: JobDetailProps) {
     };
 
     const daysAgo = (dateStr: string) => {
-        const diff = Date.now() - new Date(dateStr).getTime();
+        const time = new Date(dateStr).getTime();
+        if (Number.isNaN(time)) return "";
+        const diff = Math.max(0, Date.now() - time);
         const days = Math.floor(diff / (1000 * 60 * 60 * 24));
         if (days === 0) return "Hôm nay";
         if (days === 1) return "Hôm qua";
         return `${days} ngày trước`;
     };
 
+    const safeCoverUrl = getImageUrl(job.companyInfo?.coverImageUrl);
+    const safeWebsiteUrl = toSafeHttpUrl(job.companyInfo?.website);
+
     return (
         <div className="min-h-screen bg-[#F9FAFB] dark:bg-[#141A21]">
             {/* Cover Image */}
-            {job.companyInfo?.coverImageUrl && (
+            {safeCoverUrl && (
                 <div className="relative h-48 md:h-64 w-full overflow-hidden">
-                    <div
-                        className="absolute inset-0 bg-cover bg-center"
-                        style={{
-                            backgroundImage: `url(${job.companyInfo.coverImageUrl})`,
-                        }}
+                    <img
+                        src={safeCoverUrl}
+                        alt={job.company}
+                        className="absolute inset-0 w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                 </div>
@@ -399,20 +405,18 @@ export function JobDetail({ job }: JobDetailProps) {
                                             value={job.companyInfo.size}
                                         />
                                     )}
-                                    {job.companyInfo.website && (
+                                    {safeWebsiteUrl && (
                                         <InfoRow
                                             icon={<Globe size={16} />}
                                             label="Website"
                                             value={
                                                 <a
-                                                    href={
-                                                        job.companyInfo.website
-                                                    }
+                                                    href={safeWebsiteUrl}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="text-[#22C55E] hover:underline"
                                                 >
-                                                    {job.companyInfo.website.replace(
+                                                    {safeWebsiteUrl.replace(
                                                         /^https?:\/\//,
                                                         ""
                                                     )}

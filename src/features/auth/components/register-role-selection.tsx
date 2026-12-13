@@ -104,12 +104,14 @@ interface RoleCardProps {
 
 function RoleCard({ icon: Icon, title, description, isSelected, onSelect }: RoleCardProps) {
     return (
-        <motion.div
+        <motion.button
+            type="button"
+            aria-pressed={isSelected}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={onSelect}
             className={cn(
-                "relative cursor-pointer rounded-2xl p-6 transition-all duration-300 border-2 group",
+                "relative cursor-pointer rounded-2xl p-6 text-left transition-all duration-300 border-2 group w-full",
                 isSelected
                     ? "border-[#22C55E]/40 bg-[#22C55E]/[0.04] dark:bg-[#22C55E]/[0.06] shadow-[0_8px_30px_-5px_rgba(34,197,94,0.12)]"
                     : "border-[rgba(145,158,171,0.12)] bg-white dark:bg-[#1C252E] hover:border-[rgba(145,158,171,0.32)] hover:shadow-lg"
@@ -143,6 +145,6 @@ function RoleCard({ icon: Icon, title, description, isSelected, onSelect }: Role
                     {description}
                 </p>
             </div>
-        </motion.div>
+        </motion.button>
     );
 }

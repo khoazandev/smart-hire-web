@@ -3,6 +3,7 @@
 import { Button } from "@/shared/components/ui/button";
 import { useConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { Input } from "@/shared/components/ui/input";
+import { toSafeHttpUrl } from "@/shared/utils/sanitize";
 import { AnimatePresence,motion } from "framer-motion";
 import { ExternalLink,Plus,ShieldCheck,X } from "lucide-react";
 import { Certification } from "../../types/types";
@@ -114,16 +115,21 @@ export function CertificationsSection({ data, onChange }: CertificationsSectionP
                                         placeholder="URL xác minh"
                                         className="h-9 rounded-xl text-sm pr-8"
                                     />
-                                    {cert.url && (
-                                        <a
-                                            href={cert.url}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-amber-500"
-                                        >
-                                            <ExternalLink className="w-3.5 h-3.5" />
-                                        </a>
-                                    )}
+                                    {(() => {
+                                        const safeCertUrl = toSafeHttpUrl(cert.url);
+                                        if (!safeCertUrl) return null;
+                                        return (
+                                            <a
+                                                href={safeCertUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                aria-label="Mở liên kết xác minh chứng chỉ"
+                                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-amber-500"
+                                            >
+                                                <ExternalLink className="w-3.5 h-3.5" />
+                                            </a>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                         </div>

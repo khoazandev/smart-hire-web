@@ -10,7 +10,7 @@ import { CATEGORY_LABELS } from "../types/interview-ui-types";
 // ─── Rubric Score Bar ────────────────────────────────
 
 function RubricBar({ rubric }: { readonly rubric: RubricScore }) {
-    const percentage = (rubric.score / rubric.maxScore) * 100;
+    const percentage = rubric.maxScore > 0 ? Math.min(100, Math.max(0, (rubric.score / rubric.maxScore) * 100)) : 0;
 
     const colorMap: Record<string, { bar: string; bg: string; text: string }> = {
         sky: { bar: "bg-[#22c55e]", bg: "bg-[#22c55e]", text: "text-[#22c55e]" },
@@ -51,9 +51,11 @@ export function EvaluationCard({ evaluation, index }: EvaluationCardProps) {
     const cat = CATEGORY_LABELS[evaluation.category];
 
     const getScoreColor = (score: number) => {
-        if (score >= 80) return "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400";
-        if (score >= 60) return "text-[#22c55e] bg-[#22c55e]/10 dark:bg-[#22c55e]/20 dark:text-[#22c55e]";
-        if (score >= 40) return "text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400";
+        // Support both 0–10 and 0–100 score scales
+        const normalized = score <= 10 ? score * 10 : score;
+        if (normalized >= 80) return "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400";
+        if (normalized >= 60) return "text-[#22c55e] bg-[#22c55e]/10 dark:bg-[#22c55e]/20 dark:text-[#22c55e]";
+        if (normalized >= 40) return "text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400";
         return "text-rose-600 bg-rose-50 dark:bg-rose-900/20 dark:text-rose-400";
     };
 
@@ -66,6 +68,8 @@ export function EvaluationCard({ evaluation, index }: EvaluationCardProps) {
         >
             {/* Header (clickable) */}
             <button
+                type="button"
+                aria-expanded={expanded}
                 onClick={() => setExpanded(!expanded)}
                 className="w-full flex items-center gap-3 p-5 text-left hover:bg-slate-50/50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
             >

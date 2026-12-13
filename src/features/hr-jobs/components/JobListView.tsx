@@ -373,6 +373,7 @@ function FilterPills({
 // Closed Jobs Archive Section
 function ClosedJobsSection() {
     const { getClosedJobs, restoreJob, permanentDeleteJob } = useJobStore();
+    const toast = useToastHelpers();
     const closedJobs = getClosedJobs();
     const [isExpanded, setIsExpanded] = React.useState(false);
 
@@ -455,20 +456,28 @@ function ClosedJobsSection() {
                                     {/* Action buttons */}
                                     <div className="flex items-center gap-2">
                                         <motion.button
+                                            type="button"
                                             whileHover={{ scale: 1.08 }}
                                             whileTap={{ scale: 0.92 }}
-                                            onClick={() => restoreJob(job.id)}
+                                            onClick={() => {
+                                                restoreJob(job.id).catch(() => {
+                                                    toast.error("Khôi phục thất bại", "Không thể khôi phục tin tuyển dụng.");
+                                                });
+                                            }}
                                             className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-green-400 to-emerald-500 text-white rounded-full text-xs font-bold shadow-lg shadow-green-500/20 hover:shadow-xl transition-all"
                                         >
                                             <RotateCcw className="w-3.5 h-3.5" />
                                             Khôi phục
                                         </motion.button>
                                         <motion.button
+                                            type="button"
                                             whileHover={{ scale: 1.08 }}
                                             whileTap={{ scale: 0.92 }}
                                             onClick={() => {
                                                 if (confirm(`Xóa vĩnh viễn "${job.title}"? Hành động này không thể hoàn tác!`)) {
-                                                    permanentDeleteJob(job.id);
+                                                    permanentDeleteJob(job.id).catch(() => {
+                                                        toast.error("Xóa thất bại", "Không thể xóa vĩnh viễn tin tuyển dụng.");
+                                                    });
                                                 }
                                             }}
                                             className="flex items-center gap-1.5 px-4 py-2 bg-white text-red-600 rounded-full text-xs font-bold border-2 border-red-200 hover:bg-red-50 hover:border-red-400 transition-all"
@@ -489,11 +498,13 @@ function ClosedJobsSection() {
 
 export function JobListView() {
     const {
+        jobs: rawJobs,
         filters,
         setFilters,
         getFilteredJobs,
         getJobStats,
         setFormOpen,
+        selectJob,
         isFormOpen,
         isPreviewOpen,
         selectedJob,
@@ -508,15 +519,16 @@ export function JobListView() {
     const [applicantJob, setApplicantJob] = React.useState<Job | null>(null);
     const [sortBy, setSortBy] = React.useState<SortOption>("newest");
     const [showSortMenu, setShowSortMenu] = React.useState(false);
-    const jobs = getFilteredJobs();
     const stats = getJobStats();
 
     const [currentPage, setCurrentPage] = React.useState(1);
     const ITEMS_PER_PAGE = 9;
 
-    // Filter by search + sort
+    // Filter by search + sort (memoized on rawJobs + filters instead of fresh array from getFilteredJobs)
     const filteredJobs = React.useMemo(() => {
-        let result = jobs;
+        void rawJobs;
+        void filters;
+        let result = getFilteredJobs();
         if (searchValue) {
             const q = searchValue.toLowerCase();
             result = result.filter(
@@ -535,7 +547,7 @@ export function JobListView() {
                 default: return 0;
             }
         });
-    }, [jobs, searchValue, sortBy]);
+    }, [rawJobs, filters, getFilteredJobs, searchValue, sortBy]);
 
     // Reset pagination when filters change
     React.useEffect(() => {
@@ -700,9 +712,13 @@ export function JobListView() {
 
                                 {/* Create Button */}
                                 <motion.button
+                                    type="button"
                                     whileHover={{ scale: 1.05 }}
                                     whileTap={{ scale: 0.95 }}
-                                    onClick={() => setFormOpen(true)}
+                                    onClick={() => {
+                                        selectJob(null);
+                                        setFormOpen(true);
+                                    }}
                                     className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-2xl font-bold shadow-lg shadow-green-500/30 hover:shadow-xl transition-all whitespace-nowrap"
                                 >
                                     <Plus className="w-5 h-5" />
@@ -747,9 +763,13 @@ export function JobListView() {
                             Bắt đầu tạo tin tuyển dụng đầu tiên để thu hút ứng viên
                         </p>
                         <motion.button
+                            type="button"
                             whileHover={{ scale: 1.05 }}
                             whileTap={{ scale: 0.95 }}
-                            onClick={() => setFormOpen(true)}
+                            onClick={() => {
+                                selectJob(null);
+                                setFormOpen(true);
+                            }}
                             className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-2xl font-bold shadow-xl"
                         >
                             <Plus className="w-5 h-5" />

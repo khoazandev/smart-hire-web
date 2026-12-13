@@ -9,31 +9,14 @@
  * @returns A fully qualified URL ready for <img src="...">
  */
 
+import { getImageUrl } from "@/shared/lib/api-client";
+
 const DEFAULT_FALLBACK =
   "https://api.dicebear.com/7.x/avataaars/svg?seed=smarthire";
-
-/** Base URL without the /api suffix */
-function getUploadsBase(): string {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (!apiUrl) return "";
-  try {
-    return new URL(apiUrl).origin;
-  } catch {
-    return apiUrl.replace(/\/api.*$/, "");
-  }
-}
 
 export function resolveAvatarUrl(
   url: string | null | undefined,
   fallback: string = DEFAULT_FALLBACK
 ): string {
-  if (!url || !url.trim()) return fallback;
-
-  // Already an absolute URL — use as-is
-  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) {
-    return url;
-  }
-
-  // Relative path from backend (e.g. "avatars/uuid.png") — prepend uploads base
-  return `${getUploadsBase()}/uploads/${url}`;
+  return getImageUrl(url) ?? fallback;
 }

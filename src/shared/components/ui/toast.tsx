@@ -40,12 +40,15 @@ export function useToast() {
 export function useToastHelpers() {
     const { addToast } = useToast();
 
-    return {
-        success: (message: string, description?: string, action?: Toast["action"]) => addToast(message, "success", 4000, description, action),
-        error: (message: string, description?: string) => addToast(message, "error", 5000, description),
-        warning: (message: string, description?: string, action?: Toast["action"]) => addToast(message, "warning", 5000, description, action),
-        info: (message: string, description?: string) => addToast(message, "info", 4000, description),
-    };
+    return React.useMemo(
+        () => ({
+            success: (message: string, description?: string, action?: Toast["action"]) => addToast(message, "success", 4000, description, action),
+            error: (message: string, description?: string) => addToast(message, "error", 5000, description),
+            warning: (message: string, description?: string, action?: Toast["action"]) => addToast(message, "warning", 5000, description, action),
+            info: (message: string, description?: string) => addToast(message, "info", 4000, description),
+        }),
+        [addToast]
+    );
 }
 
 const TOAST_CONFIG: Record<ToastType, { icon: React.ElementType; color: string; stripColor: string }> = {
@@ -71,17 +74,17 @@ const TOAST_CONFIG: Record<ToastType, { icon: React.ElementType; color: string; 
     }
 };
 
-function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: () => void }) {
+function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: (id: string) => void }) {
     const config = TOAST_CONFIG[toast.type];
     const Icon = config.icon;
 
     React.useEffect(() => {
         const timer = setTimeout(() => {
-            onRemove();
+            onRemove(toast.id);
         }, toast.duration || 4000);
 
         return () => clearTimeout(timer);
-    }, [toast.duration, onRemove]);
+    }, [toast.id, toast.duration, onRemove]);
 
     return (
         <motion.div
@@ -115,9 +118,10 @@ function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: () => void }) 
                 {/* Undo / Action Button */}
                 {toast.action && (
                     <button
+                        type="button"
                         onClick={() => {
                             toast.action!.onClick();
-                            onRemove();
+                            onRemove(toast.id);
                         }}
                         className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-white/10 rounded-full text-xs font-bold text-slate-700 dark:text-white hover:bg-slate-200 dark:hover:bg-white/20 transition-all shadow-sm"
                     >
@@ -129,7 +133,9 @@ function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: () => void }) 
 
             {/* Close Button */}
             <button
-                onClick={onRemove}
+                type="button"
+                aria-label="Đóng thông báo"
+                onClick={() => onRemove(toast.id)}
                 className="absolute right-4 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 dark:text-slate-500 dark:hover:text-white transition-colors"
             >
                 <X className="h-4 w-4" />
@@ -143,7 +149,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
     const addToast = React.useCallback(
         (message: string, type: ToastType = "info", duration = 4000, description?: string, action?: Toast["action"]) => {
-            const id = Math.random().toString(36).substr(2, 9);
+            const id = Math.random().toString(36).slice(2, 11);
             setToasts((prev) => [...prev, { id, message, type, duration, description, action }]);
         },
         []
@@ -153,17 +159,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         setToasts((prev) => prev.filter((t) => t.id !== id));
     }, []);
 
+    const contextValue = React.useMemo(
+        () => ({ toasts, addToast, removeToast }),
+        [toasts, addToast, removeToast]
+    );
+
     return (
-        <ToastContext.Provider value={{ toasts, addToast, removeToast }}>
+        <ToastContext.Provider value={contextValue}>
             {children}
             {/* Toast Container - Top Right */}
-            <div className="fixed top-20 right-4 md:top-6 md:right-6 z-[100] flex flex-col gap-3 w-full max-w-[380px] pointer-events-none p-4 md:p-0">
+            <div
+                aria-live="polite"
+                className="fixed top-20 right-4 md:top-6 md:right-6 z-[100] flex flex-col gap-3 w-full max-w-[380px] pointer-events-none p-4 md:p-0"
+            >
                 <AnimatePresence mode="popLayout">
                     {toasts.map((toast) => (
                         <div key={toast.id} className="pointer-events-auto w-full flex justify-end">
                             <ToastItem
                                 toast={toast}
-                                onRemove={() => removeToast(toast.id)}
+                                onRemove={removeToast}
                             />
                         </div>
                     ))}

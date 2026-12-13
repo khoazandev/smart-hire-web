@@ -22,6 +22,12 @@ export function CompanyAbout({
     const [isEditing, setIsEditing] = React.useState(false);
     const [editData, setEditData] = React.useState({ about, mission: mission || "", vision: vision || "" });
 
+    React.useEffect(() => {
+        if (!isEditing) {
+            setEditData({ about, mission: mission || "", vision: vision || "" });
+        }
+    }, [about, mission, vision, isEditing]);
+
     const handleSave = () => {
         onUpdate?.(editData);
         setIsEditing(false);

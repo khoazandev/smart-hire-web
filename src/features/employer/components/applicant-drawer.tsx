@@ -4,7 +4,11 @@ import { interviewService } from "@/features/interview/api/interviewService";
 import type { InterviewResponse } from "@/features/interview/types/interview-types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
-import { cn } from "@/shared/utils/cn"; // Assuming utility exists, otherwise will import from wherever
+import { useToastHelpers } from "@/shared/components/ui/toast";
+import { getErrorMessage } from "@/shared/lib/api-error";
+import { cn } from "@/shared/utils/cn";
+import { resolveAvatarUrl } from "@/shared/utils/resolve-avatar-url";
+import { toSafeHttpUrl } from "@/shared/utils/sanitize";
 import { AnimatePresence,motion } from "framer-motion";
 import {
 AlertTriangle,
@@ -45,15 +49,45 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
     const [isSavingNote, setIsSavingNote] = useState(false);
     const [isUpdatingStage, setIsUpdatingStage] = useState(false);
     const [interviews, setInterviews] = useState<InterviewResponse[]>([]);
+    const toast = useToastHelpers();
     const applicantId = applicant?.id;
+    const currentStage = String(applicant?.stage || applicant?.status || "").toUpperCase();
 
     // Fetch interviews whenever the drawer opens for a specific applicant
     useEffect(() => {
-        if (!isOpen || !applicantId) return;
-        interviewService.getByApplication(Number(applicantId))
-            .then(setInterviews)
-            .catch(() => setInterviews([]));
+        setNoteText("");
+        setActiveTab("overview");
+        if (!isOpen || !applicantId) {
+            setInterviews([]);
+            return;
+        }
+        const numericId = Number(applicantId);
+        if (!Number.isInteger(numericId) || numericId <= 0) {
+            setInterviews([]);
+            return;
+        }
+        let cancelled = false;
+        setInterviews([]);
+        interviewService.getByApplication(numericId)
+            .then((data) => {
+                if (!cancelled) setInterviews(data);
+            })
+            .catch(() => {
+                if (!cancelled) setInterviews([]);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [isOpen, applicantId]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onClose();
+        };
+        document.addEventListener("keydown", onKeyDown);
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, [isOpen, onClose]);
 
     const handleUpdateStage = async (newStage: string) => {
         if (!applicant) return;
@@ -61,6 +95,8 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
         try {
             await employerApplicantApi.updateStage(jobId, String(applicant.id), { stage: newStage });
             onApplicantUpdated?.();
+        } catch (err) {
+            toast.error("Cập nhật thất bại", getErrorMessage(err, "Không thể cập nhật trạng thái ứng viên."));
         } finally {
             setIsUpdatingStage(false);
         }
@@ -73,6 +109,8 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
             await employerApplicantApi.addNote(jobId, String(applicant.id), noteText);
             setNoteText("");
             onApplicantUpdated?.();
+        } catch (err) {
+            toast.error("Lưu ghi chú thất bại", getErrorMessage(err, "Không thể lưu ghi chú."));
         } finally {
             setIsSavingNote(false);
         }
@@ -85,8 +123,8 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
             .then(() => {
                 onApplicantUpdated?.();
             })
-            .catch(() => {
-                // Silently fail — UI already shows skeleton during loading
+            .catch((err) => {
+                toast.error("Phân tích AI thất bại", getErrorMessage(err, "Vui lòng thử lại sau."));
             })
             .finally(() => {
                 setIsAnalyzing(false);
@@ -110,6 +148,9 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
 
                     {/* Drawer */}
                     <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={`Chi tiết ứng viên ${applicant.fullName || applicant.name || ""}`}
                         initial={{ x: "100%" }}
                         animate={{ x: 0 }}
                         exit={{ x: "100%" }}
@@ -120,7 +161,7 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                             <div className="flex gap-4">
                                 <div className="w-16 h-16 rounded-full bg-[rgba(145,158,171,0.1)] dark:bg-white/[0.06] flex items-center justify-center overflow-hidden border border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] shrink-0">
                                     {applicant.avatarUrl ? (
-                                        <img src={applicant.avatarUrl} alt={applicant.fullName || applicant.name || "User"} className="w-full h-full object-cover" />
+                                        <img src={resolveAvatarUrl(applicant.avatarUrl)} alt={applicant.fullName || applicant.name || "User"} className="w-full h-full object-cover" />
                                     ) : (
                                         <span className="text-2xl font-bold text-[#919EAB]">{(applicant.fullName || applicant.name || "U").charAt(0).toUpperCase()}</span>
                                     )}
@@ -140,7 +181,7 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                     </div>
                                 </div>
                             </div>
-                            <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full">
+                            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Đóng chi tiết ứng viên" className="rounded-full">
                                 <X className="w-5 h-5 text-[#919EAB]" />
                             </Button>
                         </div>
@@ -167,7 +208,7 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                         : "border-transparent text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white"
                                 )}
                             >
-                                Ghi chú ({applicant.notes.length})
+                                Ghi chú ({(applicant.notes ?? []).length})
                             </button>
                             <button
                                 onClick={() => setActiveTab("onboarding")}
@@ -206,7 +247,12 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                                 </Button>
                                             </div>
                                             
-                                            {applicant.aiAnalysis ? (
+                                            {applicant.aiAnalysis ? (() => {
+                                                const rawScore = Number(applicant.aiAnalysis.matchScore);
+                                                const safeScore = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, rawScore)) : 0;
+                                                const strengths = applicant.aiAnalysis.strengths ?? [];
+                                                const gaps = applicant.aiAnalysis.gaps ?? [];
+                                                return (
                                                 <>
                                                     <div className="flex items-center gap-6 mb-6">
                                                         <div className="relative w-24 h-24 shrink-0">
@@ -214,27 +260,29 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                                                 <circle cx="48" cy="48" r="40" fill="transparent" stroke="rgba(145,158,171,0.2)" strokeWidth="8" />
                                                                 <circle
                                                                     cx="48" cy="48" r="40" fill="transparent"
-                                                                    stroke={applicant.aiAnalysis.matchScore >= 80 ? "#22c55e" : applicant.aiAnalysis.matchScore >= 50 ? "#f59e0b" : "#ef4444"}
+                                                                    stroke={safeScore >= 80 ? "#22c55e" : safeScore >= 50 ? "#f59e0b" : "#ef4444"}
                                                                     strokeWidth="8"
                                                                     strokeDasharray={`${2 * Math.PI * 40}`}
-                                                                    strokeDashoffset={`${2 * Math.PI * 40 * (1 - applicant.aiAnalysis.matchScore / 100)}`}
+                                                                    strokeDashoffset={`${2 * Math.PI * 40 * (1 - safeScore / 100)}`}
                                                                     strokeLinecap="round"
                                                                 />
                                                             </svg>
                                                             <div className="absolute inset-0 flex items-center justify-center flex-col">
-                                                                <span className="text-2xl font-bold text-[#1C252E] dark:text-white">{applicant.aiAnalysis.matchScore}%</span>
+                                                                <span className="text-2xl font-bold text-[#1C252E] dark:text-white">{safeScore}%</span>
                                                                 <span className="text-[10px] text-[#919EAB] uppercase font-bold">Match</span>
                                                             </div>
                                                         </div>
                                                         <div className="flex-1">
                                                             <p className="text-sm text-[#637381] dark:text-[#919EAB] italic border-l-2 border-purple-200 dark:border-purple-700/40 pl-3">
-                                                            "{applicant.aiAnalysis.summary}"
+                                                            &ldquo;{applicant.aiAnalysis.summary}&rdquo;
                                                             </p>
                                                         </div>
                                                     </div>
 
                                                     {/* Score Breakdown */}
-                                                    <ScoreBreakdown breakdown={applicant.aiAnalysis.breakdown} />
+                                                    {applicant.aiAnalysis.breakdown && (
+                                                        <ScoreBreakdown breakdown={applicant.aiAnalysis.breakdown} />
+                                                    )}
 
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6 pt-6 border-t border-[rgba(145,158,171,0.12)] dark:border-white/[0.08]">
                                                         <div className="space-y-2">
@@ -242,7 +290,7 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                                                 <ThumbsUp className="w-4 h-4" /> Điểm mạnh
                                                             </div>
                                                             <ul className="space-y-1">
-                                                                {applicant.aiAnalysis.strengths.map((str, i) => (
+                                                                {strengths.map((str, i) => (
                                                                     <li key={i} className="text-sm text-[#637381] dark:text-[#919EAB] pl-2 border-l border-green-200 dark:border-green-700/40">{str}</li>
                                                                 ))}
                                                             </ul>
@@ -252,14 +300,15 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                                                 <AlertTriangle className="w-4 h-4" /> Điểm cần cải thiện
                                                             </div>
                                                             <ul className="space-y-1">
-                                                                {applicant.aiAnalysis.gaps.map((gap, i) => (
+                                                                {gaps.map((gap, i) => (
                                                                     <li key={i} className="text-sm text-[#637381] dark:text-[#919EAB] pl-2 border-l border-amber-200 dark:border-amber-700/40">{gap}</li>
                                                                 ))}
                                                             </ul>
                                                         </div>
                                                     </div>
                                                 </>
-                                            ) : (
+                                                );
+                                            })() : (
                                                 <div className="flex flex-col items-center justify-center py-6 opacity-60">
                                                     <Brain className="w-12 h-12 text-slate-400 mb-3" />
                                                     <p className="text-slate-500 text-sm font-medium">Hệ thống AI đang xếp hàng xử lý hồ sơ này.</p>
@@ -296,18 +345,28 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                                                     {iv.durationMinutes} phút
                                                                 </div>
                                                             </div>
-                                                            {iv.meetingUrl && (
-                                                                <a
-                                                                    href={iv.meetingUrl}
-                                                                    target="_blank"
-                                                                    rel="noopener noreferrer"
-                                                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors shrink-0"
-                                                                >
-                                                                    <Video className="w-3 h-3" />
-                                                                    Vào phòng
-                                                                    <ExternalLink className="w-3 h-3" />
-                                                                </a>
-                                                            )}
+                                                            {(() => {
+                                                                const safeMeetingUrl = toSafeHttpUrl(iv.meetingUrl);
+                                                                if (safeMeetingUrl) {
+                                                                    return (
+                                                                        <a
+                                                                            href={safeMeetingUrl}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors shrink-0"
+                                                                        >
+                                                                            <Video className="w-3 h-3" />
+                                                                            Vào phòng
+                                                                            <ExternalLink className="w-3 h-3" />
+                                                                        </a>
+                                                                    );
+                                                                }
+                                                                return iv.meetingUrl ? (
+                                                                    <span className="text-xs text-[#637381] dark:text-[#919EAB] max-w-[180px] truncate" title={iv.meetingUrl}>
+                                                                        {iv.meetingUrl}
+                                                                    </span>
+                                                                ) : null;
+                                                            })()}
                                                         </div>
                                                         {iv.note && (
                                                             <p className="mt-2 text-xs text-[#637381] dark:text-[#919EAB] italic border-t border-amber-100 dark:border-amber-800/20 pt-2">
@@ -324,7 +383,7 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                     <div className="bg-white dark:bg-[#1C252E] p-5 rounded-2xl border border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] shadow-sm">
                                         <h3 className="font-semibold text-[#1C252E] dark:text-white mb-3">Kỹ năng</h3>
                                         <div className="flex flex-wrap gap-2">
-                                            {applicant.skills.map(skill => (
+                                            {(applicant.skills ?? []).map(skill => (
                                                 <Badge key={skill} variant="secondary" className="bg-[rgba(145,158,171,0.1)] dark:bg-white/[0.06] text-[#637381] dark:text-[#919EAB] hover:bg-[rgba(145,158,171,0.15)]">
                                                     {skill}
                                                 </Badge>
@@ -345,7 +404,7 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                             ))}
                                             <div className="relative">
                                                 <div className="absolute -left-[31px] top-1 w-2.5 h-2.5 rounded-full bg-[#22c55e] border-2 border-white dark:border-[#141A21] ring-2 ring-[#22c55e]/30 dark:ring-[#22c55e]/30" />
-                                                <p className="text-sm font-medium text-[#22c55e] dark:text-[#22c55e]">Hiện tại: {applicant.stage}</p>
+                                                <p className="text-sm font-medium text-[#22c55e] dark:text-[#22c55e]">Hiện tại: {currentStage}</p>
                                             </div>
                                         </div>
                                     </div>
@@ -376,21 +435,24 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                     </div>
 
                                     {/* Notes List */}
-                                    {applicant.notes.length > 0 ? (
-                                        applicant.notes.map(note => (
+                                    {(applicant.notes ?? []).length > 0 ? (
+                                        (applicant.notes ?? []).map(note => {
+                                            const authorName = note.author || "HR";
+                                            return (
                                             <div key={note.id} className="bg-white dark:bg-[#1C252E] p-4 rounded-xl border border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] flex gap-4">
                                                 <div className="w-8 h-8 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center shrink-0">
-                                                    <span className="text-xs font-bold text-orange-600 dark:text-orange-400">{note.author.charAt(0)}</span>
+                                                    <span className="text-xs font-bold text-orange-600 dark:text-orange-400">{authorName.charAt(0).toUpperCase()}</span>
                                                 </div>
                                                 <div>
                                                     <div className="flex items-center gap-2 mb-1">
-                                                        <span className="font-bold text-sm text-[#1C252E] dark:text-white">{note.author}</span>
+                                                        <span className="font-bold text-sm text-[#1C252E] dark:text-white">{authorName}</span>
                                                         <span className="text-xs text-[#919EAB]">{new Date(note.createdAt).toLocaleDateString('vi-VN')}</span>
                                                     </div>
                                                     <p className="text-sm text-[#637381] dark:text-[#919EAB]">{note.text}</p>
                                                 </div>
                                             </div>
-                                        ))
+                                            );
+                                        })
                                     ) : (
                                         <div className="text-center py-10 text-[#919EAB] text-sm">
                                             Chưa có ghi chú nào.
@@ -410,18 +472,18 @@ export function ApplicantDrawer({ applicant, isOpen, onClose, jobId, onApplicant
                                 variant="outline" 
                                 className="flex-1 rounded-full border-red-200 dark:border-red-800/40 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 hover:border-red-300"
                                 onClick={() => handleUpdateStage("REJECTED")}
-                                disabled={isUpdatingStage || applicant.stage === "REJECTED"}
+                                disabled={isUpdatingStage || currentStage === "REJECTED"}
                             >
                                 <XCircle className="w-4 h-4 mr-2" />
                                 Loại hồ sơ
                             </Button>
                             <Button 
                                 className="flex-1 rounded-full bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-600/20"
-                                onClick={() => handleUpdateStage("INTERVIEW")}
-                                disabled={isUpdatingStage || applicant.stage === "INTERVIEW" || applicant.stage === "HIRED"}
+                                onClick={() => handleUpdateStage(currentStage === "INTERVIEW" ? "HIRED" : "INTERVIEW")}
+                                disabled={isUpdatingStage || currentStage === "HIRED"}
                             >
                                 <CheckCircle2 className="w-4 h-4 mr-2" />
-                                Duyệt vòng sau
+                                {currentStage === "INTERVIEW" ? "Tuyển dụng" : "Duyệt vòng sau"}
                             </Button>
                         </div>
                     </motion.div>

@@ -142,13 +142,11 @@ export function ForgotPasswordForm() {
                             >
                                 Thử email khác
                             </Button>
-                            <Link href="/login" className="block w-full">
-                                <Button
-                                    variant="ghost"
-                                    className="w-full text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white"
-                                >
-                                    Bỏ qua, đi đến đăng nhập
-                                </Button>
+                            <Link
+                                href="/login"
+                                className="inline-flex items-center justify-center w-full h-10 text-sm font-medium text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white rounded-xl transition-colors"
+                            >
+                                Bỏ qua, đi đến đăng nhập
                             </Link>
                         </div>
                     </motion.div>

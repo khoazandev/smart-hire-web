@@ -79,12 +79,7 @@ export const onboardingApi = {
 
     const response = await apiClient.post<UploadCvResponse>(
       "/v1/onboarding/upload-cv",
-      formData,
-      {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      }
+      formData
     );
     return response.data;
   },
@@ -122,10 +117,7 @@ export const onboardingApi = {
 
     const res = await apiClient.post<ApiWrapper<OnboardingDocumentResponse>>(
       `/onboarding-documents/application/${applicationId}`,
-      formData,
-      {
-        headers: { "Content-Type": "multipart/form-data" },
-      }
+      formData
     );
     return res.data;
   },
@@ -147,7 +139,11 @@ export const onboardingApi = {
     const res = await apiClient.get(`/onboarding-documents/${documentId}/download`, {
       responseType: "blob",
     });
-    const blob = new Blob([res.data], { type: res.headers["content-type"] });
+    const contentType =
+      typeof res.headers["content-type"] === "string"
+        ? res.headers["content-type"]
+        : undefined;
+    const blob = new Blob([res.data], { type: contentType });
     return URL.createObjectURL(blob);
   },
 

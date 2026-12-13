@@ -4,7 +4,7 @@ import { NotificationPopover } from "@/features/notifications/components/Notific
 import { useNotificationStore } from "@/features/notifications/stores/notification-store";
 import { cn } from "@/shared/utils/cn";
 import { Bell } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 /**
  * Notification bell icon with unread count badge and popover.
@@ -13,11 +13,16 @@ import { useState } from "react";
 export function NotificationBell() {
     const unreadCount = useNotificationStore((s) => s.unreadCount);
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const buttonRef = useRef<HTMLButtonElement>(null);
 
     return (
         <div className="relative">
             <button
-                onClick={() => setIsPopoverOpen(!isPopoverOpen)}
+                ref={buttonRef}
+                type="button"
+                onClick={() => setIsPopoverOpen((prev) => !prev)}
+                aria-expanded={isPopoverOpen}
+                aria-haspopup="dialog"
                 className={cn(
                     "relative z-50 flex items-center justify-center w-10 h-10 rounded-full",
                     "text-[#22c55e] hover:bg-[#22c55e]/15 hover:text-[#22c55e]",
@@ -45,7 +50,8 @@ export function NotificationBell() {
 
             <NotificationPopover 
                 isOpen={isPopoverOpen} 
-                onClose={() => setIsPopoverOpen(false)} 
+                onClose={() => setIsPopoverOpen(false)}
+                triggerRef={buttonRef}
             />
         </div>
     );

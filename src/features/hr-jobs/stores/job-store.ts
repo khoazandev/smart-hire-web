@@ -127,9 +127,11 @@ export const useJobStore = create<JobStore>((set, get) => ({
             const updatedJob = mapHrJobToFeJob(data);
             set((state) => ({
                 jobs: state.jobs.map((job) => (job.id === id ? updatedJob : job)),
+                selectedJob: state.selectedJob?.id === id ? updatedJob : state.selectedJob,
             }));
         } catch (error: unknown) {
             set({ error: getErrorMessage(error, 'Lỗi khi đóng công việc') });
+            throw error;
         } finally {
             set({ isLoading: false });
         }
@@ -146,6 +148,7 @@ export const useJobStore = create<JobStore>((set, get) => ({
             }));
         } catch (error: unknown) {
             set({ error: getErrorMessage(error, 'Lỗi khi xóa công việc') });
+            throw error;
         } finally {
             set({ isLoading: false });
         }
@@ -159,9 +162,11 @@ export const useJobStore = create<JobStore>((set, get) => ({
             const updatedJob = mapHrJobToFeJob(data);
             set((state) => ({
                 jobs: state.jobs.map((job) => (job.id === id ? updatedJob : job)),
+                selectedJob: state.selectedJob?.id === id ? updatedJob : state.selectedJob,
             }));
         } catch (error: unknown) {
             set({ error: getErrorMessage(error, 'Lỗi khi khôi phục công việc') });
+            throw error;
         } finally {
             set({ isLoading: false });
         }
@@ -177,9 +182,11 @@ export const useJobStore = create<JobStore>((set, get) => ({
             const updatedJob = mapHrJobToFeJob(data);
             set((state) => ({
                 jobs: state.jobs.map((j) => (j.id === id ? updatedJob : j)),
+                selectedJob: state.selectedJob?.id === id ? updatedJob : state.selectedJob,
             }));
         } catch (error: unknown) {
             set({ error: getErrorMessage(error, 'Lỗi khi chuyển trạng thái') });
+            throw error;
         } finally {
             set({ isLoading: false });
         }

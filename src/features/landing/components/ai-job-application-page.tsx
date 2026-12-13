@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/shared/components/ui/button";
+import { withBasePath } from "@/shared/utils/sanitize";
 import { AnimatePresence,motion } from "framer-motion";
 import {
 ArrowRight,
@@ -57,7 +58,7 @@ function AIJobApplicationHero() {
                         className="flex justify-center"
                     >
                         <Image
-                            src="/assets/images/ai-job-application/hero.png"
+                            src={withBasePath("/assets/images/ai-job-application/hero.png")}
                             alt="AI Job Application Bot"
                             width={520}
                             height={420}
@@ -181,7 +182,7 @@ function FeatureBlock({ subtitle, title, description, image, imageAlt, reversed 
                         className={`flex justify-center ${reversed ? "lg:order-2" : "lg:order-1"}`}
                     >
                         <Image
-                            src={image}
+                            src={withBasePath(image)}
                             alt={imageAlt}
                             width={460}
                             height={380}

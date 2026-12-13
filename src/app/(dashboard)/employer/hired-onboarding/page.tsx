@@ -4,6 +4,7 @@ import { employerApplicantApi } from "@/features/employer/api/employer-api";
 import { ApplicantDrawer } from "@/features/employer/components/applicant-drawer";
 import { EmployerApplicant } from "@/features/employer/types/mock-applicants";
 import { Badge } from "@/shared/components/ui/badge";
+import { getErrorMessage } from "@/shared/lib/api-error";
 import { cn } from "@/shared/lib/utils";
 import { motion } from "framer-motion";
 import {
@@ -15,35 +16,57 @@ Loader2,
 Search,
 User
 } from "lucide-react";
-import { useEffect,useMemo,useState } from "react";
+import { useCallback,useEffect,useMemo,useRef,useState } from "react";
 
 export default function EmployerOnboardingPage() {
     const [applicants, setApplicants] = useState<EmployerApplicant[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState("");
-    const [selectedApplicant, setSelectedApplicant] = useState<EmployerApplicant | null>(null);
+    const [selectedApplicantId, setSelectedApplicantId] = useState<string | number | null>(null);
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const reqIdRef = useRef(0);
 
-    const fetchHiredApplicants = async () => {
+    const selectedApplicant = useMemo(
+        () => (selectedApplicantId !== null ? applicants.find((a) => String(a.id) === String(selectedApplicantId)) ?? null : null),
+        [applicants, selectedApplicantId]
+    );
+
+    const fetchHiredApplicants = useCallback(async () => {
+        const reqId = ++reqIdRef.current;
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await employerApplicantApi.getAll();
+            if (reqId !== reqIdRef.current) return;
             const responseData = res.data;
             if (responseData.success && responseData.data) {
-                // Filter only HIRED status
-                const hiredOnly = responseData.data.filter((a: EmployerApplicant) => a.status === "HIRED" || a.stage === "HIRED");
+                // Filter only HIRED status (case-insensitive)
+                const hiredOnly = responseData.data.filter(
+                    (a: EmployerApplicant) =>
+                        String(a.status || "").toUpperCase() === "HIRED" ||
+                        String(a.stage || "").toUpperCase() === "HIRED"
+                );
                 setApplicants(hiredOnly);
             }
         } catch (error) {
             console.error("Failed to fetch hired applicants", error);
+            if (reqId === reqIdRef.current) {
+                setLoadError(getErrorMessage(error, "Không thể tải danh sách tân binh."));
+            }
         } finally {
-            setIsLoading(false);
+            if (reqId === reqIdRef.current) {
+                setIsLoading(false);
+            }
         }
-    };
+    }, []);
 
     useEffect(() => {
         fetchHiredApplicants();
-    }, []);
+        return () => {
+            reqIdRef.current += 1;
+        };
+    }, [fetchHiredApplicants]);
 
     const filteredApplicants = useMemo(() => {
         const q = searchQuery.toLowerCase().trim();
@@ -54,7 +77,7 @@ export default function EmployerOnboardingPage() {
     }, [applicants, searchQuery]);
 
     const handleOpenDrawer = (applicant: EmployerApplicant) => {
-        setSelectedApplicant(applicant);
+        setSelectedApplicantId(applicant.id);
         setIsDrawerOpen(true);
     };
 
@@ -90,13 +113,26 @@ export default function EmployerOnboardingPage() {
                     <Loader2 className="w-10 h-10 animate-spin mb-4 text-green-500" />
                     <p className="font-medium">Đang tải danh sách tân binh...</p>
                 </div>
+            ) : loadError ? (
+                <div className="text-center py-20 bg-white dark:bg-[#1C252E] rounded-3xl border border-red-200 dark:border-red-800/40 space-y-4">
+                    <p className="text-sm font-semibold text-red-500">{loadError}</p>
+                    <button
+                        type="button"
+                        onClick={() => void fetchHiredApplicants()}
+                        className="px-5 py-2 rounded-full bg-[#22c55e] hover:bg-[#16a34a] text-white text-xs font-bold"
+                    >
+                        Thử lại
+                    </button>
+                </div>
             ) : filteredApplicants.length > 0 ? (
                 <div className="grid grid-cols-1 gap-4">
                     {filteredApplicants.map((app, idx) => {
                         const progress = app.onboardingProgress || "0/6";
-                        const [completed, total] = progress.split('/').map(Number);
-                        const percent = total > 0 ? (completed / total) * 100 : 0;
-                        const isDone = completed === total && total > 0;
+                        const [rawCompleted, rawTotal] = progress.split('/').map(Number);
+                        const completed = Number.isFinite(rawCompleted) && rawCompleted >= 0 ? rawCompleted : 0;
+                        const total = Number.isFinite(rawTotal) && rawTotal > 0 ? rawTotal : 0;
+                        const percent = total > 0 ? Math.min(100, Math.max(0, (completed / total) * 100)) : 0;
+                        const isDone = completed >= total && total > 0;
 
                         return (
                             <motion.div

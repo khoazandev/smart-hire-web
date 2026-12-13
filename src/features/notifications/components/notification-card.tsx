@@ -47,8 +47,9 @@ interface NotificationCardProps {
 }
 
 function formatTimeAgo(dateStr: string): string {
-    const now = new Date();
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return "";
+    const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
@@ -67,11 +68,19 @@ export function NotificationCard({ notification, onMarkRead, index }: Notificati
 
     return (
         <motion.div
+            role="button"
+            tabIndex={0}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, x: -20 }}
             transition={{ delay: index * 0.04, duration: 0.3 }}
             onClick={() => onMarkRead(notification.id)}
+            onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onMarkRead(notification.id);
+                }
+            }}
             className={cn(
                 "group relative z-10 flex items-start gap-5 p-6 rounded-2xl border cursor-pointer overflow-hidden",
                 "transition-all duration-200 hover:shadow-lg hover:shadow-[#22c55e]/5 hover:scale-[1.01]",

@@ -19,12 +19,13 @@ import { getMockDataForTemplate } from "@/features/cv/data/mock-data";
 export function TemplatePreviewModal({ template, isOpen, onClose, onSelect }: TemplatePreviewModalProps) {
     // Close on escape
     React.useEffect(() => {
+        if (!isOpen) return;
         const handleEscape = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
         };
         document.addEventListener('keydown', handleEscape);
         return () => document.removeEventListener('keydown', handleEscape);
-    }, [onClose]);
+    }, [isOpen, onClose]);
 
     if (!template) return null;
 

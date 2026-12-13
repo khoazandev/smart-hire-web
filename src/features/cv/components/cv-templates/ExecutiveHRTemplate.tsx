@@ -1,12 +1,13 @@
 "use client";
 
+import { toSafeHttpUrl } from '@/shared/utils/sanitize';
 import { Award,Briefcase,Calendar,Globe,GraduationCap,Languages,Mail,MapPin,Phone,ShieldCheck,Star,User } from 'lucide-react';
 import { useEditableCV } from '../../hooks/useEditableCV';
 import { CVSection,useSectionLayout } from '../../hooks/useSectionLayout';
 import { formatDateRange } from '../../utils/format-date';
 import { CVSectionWrapper } from '../CVSectionWrapper';
 import { CVItemWrapper } from '../inline-edit/CVItemWrapper';
-import type { TemplateProps } from './template-props';
+import { skillLevelToPercent, type TemplateProps } from './template-props';
 
 export function ExecutiveHRTemplate({ data, editable, onDataChange, sectionOrder, hiddenSections, showSectionToolbar, onSectionAction }: TemplateProps) {
     const { personalInfo, summary, experience, education, skills, projects, languages, certifications, awards } = data;
@@ -172,7 +173,7 @@ export function ExecutiveHRTemplate({ data, editable, onDataChange, sectionOrder
                                     <div className="w-full bg-[#dfe8f0] rounded-full h-2">
                                         <div
                                             className="h-full bg-[#1a365d] rounded-full"
-                                            style={{ width: `${skill.level}%` }}
+                                            style={{ width: `${skillLevelToPercent(skill.level)}%` }}
                                         />
                                     </div>
                                 </div>
@@ -260,14 +261,21 @@ export function ExecutiveHRTemplate({ data, editable, onDataChange, sectionOrder
                                 <span>{e.personalField('location')}</span>
                             </div>
                         )}
-                        {personalInfo.socials?.map(social => (
-                            <div key={social.id} className="flex items-center gap-1.5">
-                                <Globe className="w-4 h-4" />
-                                <a href={`https://${social.url}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                    {social.url}
-                                </a>
-                            </div>
-                        ))}
+                        {personalInfo.socials?.map(social => {
+                            const safeSocialUrl = toSafeHttpUrl(social.url);
+                            return (
+                                <div key={social.id} className="flex items-center gap-1.5">
+                                    <Globe className="w-4 h-4" />
+                                    {safeSocialUrl ? (
+                                        <a href={safeSocialUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                            {social.url}
+                                        </a>
+                                    ) : (
+                                        <span>{social.url}</span>
+                                    )}
+                                </div>
+                            );
+                        })}
                         {personalInfo.additionalInfo?.map((info, i) => (
                             <div key={i} className="flex items-center gap-1.5">
                                 <Calendar className="w-4 h-4" />

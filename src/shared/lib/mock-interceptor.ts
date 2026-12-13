@@ -108,7 +108,7 @@ const mockRoutes: { method: string; pattern: RegExp; handler: MockHandler }[] = 
   },
   {
     method: "get",
-    pattern: /\/auth\/me$/,
+    pattern: /\/(?:auth|users)\/me$/,
     handler: (config) => {
       const role = getCurrentRole();
       const user = role === "HR" ? MOCK_HR_USER : MOCK_CANDIDATE_USER;
@@ -117,7 +117,7 @@ const mockRoutes: { method: string; pattern: RegExp; handler: MockHandler }[] = 
   },
   {
     method: "put",
-    pattern: /\/auth\/me$/,
+    pattern: /\/(?:auth|users)\/me$/,
     handler: (config) => fakeResponse(wrap(MOCK_CANDIDATE_USER), config),
   },
   {
@@ -127,8 +127,8 @@ const mockRoutes: { method: string; pattern: RegExp; handler: MockHandler }[] = 
   },
   {
     method: "post",
-    pattern: /\/auth\/me\/avatar$/,
-    handler: (config) => fakeResponse(wrap("https://via.placeholder.com/150"), config),
+    pattern: /\/(?:auth|users)\/me\/avatar$/,
+    handler: (config) => fakeResponse(wrap(MOCK_CANDIDATE_USER), config),
   },
 
   // ── Jobs ──

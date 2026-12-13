@@ -6,6 +6,7 @@
  * ═══════════════════════════════════════════════════════════
  */
 
+import { getErrorMessage } from "@/shared/lib/api-error";
 import { create } from "zustand";
 import {
 notificationApi,
@@ -19,6 +20,8 @@ interface NotificationState {
   unreadCount: number;
   /** Loading state */
   isLoading: boolean;
+  /** Error message if last fetch failed */
+  error: string | null;
   /** Total pages from server */
   totalPages: number;
   /** Current page */
@@ -49,26 +52,37 @@ export const useNotificationStore = create<
   notifications: [],
   unreadCount: 0,
   isLoading: false,
+  error: null,
   totalPages: 0,
   currentPage: 0,
 
   // ─── Actions ───────────────────────────────────────────
 
   fetchNotifications: async (page = 0) => {
-    set({ isLoading: true });
+    set({ isLoading: true, error: null });
     try {
       const { data: wrapper } = await notificationApi.list(page, 20);
       const pageData = wrapper.data;
-      set({
-        notifications:
-          page === 0
-            ? pageData.content
-            : [...get().notifications, ...pageData.content],
-        totalPages: pageData.totalPages,
-        currentPage: pageData.number,
+      const incoming = pageData?.content ?? [];
+      set((state) => {
+        if (page === 0) {
+          return {
+            notifications: incoming,
+            totalPages: pageData?.totalPages ?? 0,
+            currentPage: pageData?.number ?? 0,
+          };
+        }
+        const existingIds = new Set(state.notifications.map((n) => n.id));
+        const uniqueIncoming = incoming.filter((n) => !existingIds.has(n.id));
+        return {
+          notifications: [...state.notifications, ...uniqueIncoming],
+          totalPages: pageData?.totalPages ?? state.totalPages,
+          currentPage: pageData?.number ?? page,
+        };
       });
     } catch (err) {
       console.error("[NotificationStore] fetchNotifications error:", err);
+      set({ error: getErrorMessage(err, "Không thể tải thông báo.") });
     } finally {
       set({ isLoading: false });
     }
@@ -77,21 +91,27 @@ export const useNotificationStore = create<
   fetchUnreadCount: async () => {
     try {
       const { data: wrapper } = await notificationApi.getUnreadCount();
-      set({ unreadCount: wrapper.data.unreadCount });
+      set({ unreadCount: wrapper.data?.unreadCount ?? 0 });
     } catch (err) {
       console.error("[NotificationStore] fetchUnreadCount error:", err);
     }
   },
 
   markAsRead: async (id: number) => {
+    const target = get().notifications.find((n) => n.id === id);
+    if (target?.isRead) return;
     try {
       await notificationApi.markAsRead(id);
-      set((state) => ({
-        notifications: state.notifications.map((n) =>
-          n.id === id ? { ...n, isRead: true } : n
-        ),
-        unreadCount: Math.max(0, state.unreadCount - 1),
-      }));
+      set((state) => {
+        const current = state.notifications.find((n) => n.id === id);
+        if (current?.isRead) return state;
+        return {
+          notifications: state.notifications.map((n) =>
+            n.id === id ? { ...n, isRead: true } : n
+          ),
+          unreadCount: Math.max(0, state.unreadCount - 1),
+        };
+      });
     } catch (err) {
       console.error("[NotificationStore] markAsRead error:", err);
     }
@@ -113,12 +133,16 @@ export const useNotificationStore = create<
   },
 
   markReadLocally: (id: number) => {
-    set((state) => ({
-      notifications: state.notifications.map((n) =>
-        n.id === id ? { ...n, isRead: true } : n
-      ),
-      unreadCount: Math.max(0, state.unreadCount - 1),
-    }));
+    set((state) => {
+      const current = state.notifications.find((n) => n.id === id);
+      if (!current || current.isRead) return state;
+      return {
+        notifications: state.notifications.map((n) =>
+          n.id === id ? { ...n, isRead: true } : n
+        ),
+        unreadCount: Math.max(0, state.unreadCount - 1),
+      };
+    });
   },
 
   addRealtimeNotification: (notification: NotificationDto) => {
@@ -129,7 +153,7 @@ export const useNotificationStore = create<
 
       return {
         notifications: [notification, ...state.notifications],
-        unreadCount: state.unreadCount + 1,
+        unreadCount: notification.isRead ? state.unreadCount : state.unreadCount + 1,
       };
     });
   },

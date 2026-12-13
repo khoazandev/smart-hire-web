@@ -1,3 +1,4 @@
+import { toSafeHttpUrl } from "@/shared/utils/sanitize";
 import { Award,ExternalLink } from "lucide-react";
 import { Certificate } from "../types/profile";
 
@@ -42,16 +43,20 @@ export function ProfileCertificates({ certificates }: ProfileCertificatesProps) 
                 {cert.credentialId && (
                   <span className="text-[12px] font-bold font-mono text-[#919EAB] dark:text-[#637381] bg-white dark:bg-[#1C252E] shadow-sm border border-[rgba(145,158,171,0.2)] dark:border-white/10 px-3 py-1.5 rounded-lg">ID: {cert.credentialId}</span>
                 )}
-                {cert.credentialUrl && (
-                  <a
-                    href={cert.credentialUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-white dark:bg-[#1C252E] border border-[rgba(145,158,171,0.2)] dark:border-white/10 text-[13px] font-bold text-[#1C252E] dark:text-white hover:text-yellow-500 hover:border-yellow-500/50 hover:bg-yellow-500/5 transition-all shadow-sm"
-                  >
-                    Xem chứng chỉ <ExternalLink className="w-4 h-4" />
-                  </a>
-                )}
+                {(() => {
+                  const safeCredUrl = toSafeHttpUrl(cert.credentialUrl);
+                  if (!safeCredUrl) return null;
+                  return (
+                    <a
+                      href={safeCredUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-white dark:bg-[#1C252E] border border-[rgba(145,158,171,0.2)] dark:border-white/10 text-[13px] font-bold text-[#1C252E] dark:text-white hover:text-yellow-500 hover:border-yellow-500/50 hover:bg-yellow-500/5 transition-all shadow-sm"
+                    >
+                      Xem chứng chỉ <ExternalLink className="w-4 h-4" />
+                    </a>
+                  );
+                })()}
               </div>
             )}
           </div>

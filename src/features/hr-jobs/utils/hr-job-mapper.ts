@@ -92,9 +92,7 @@ export function mapFeJobToUpdateRequest(updates: Partial<Job>): UpdateJobRequest
         if (updates.niceToHaveSkills) {
             mergedSkills.push(...updates.niceToHaveSkills.map(s => ({ skillName: s.name, skillType: "NICE_TO_HAVE" as const })));
         }
-        if (mergedSkills.length > 0) {
-            req.skills = mergedSkills;
-        }
+        req.skills = mergedSkills;
     }
 
     return req;

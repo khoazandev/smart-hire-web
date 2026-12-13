@@ -2,6 +2,7 @@
 
 import { cn } from "@/shared/utils/cn";
 import { motion } from "framer-motion";
+import { useId } from "react";
 
 interface Tab {
     id: string;
@@ -16,8 +17,10 @@ interface TabsProps {
 }
 
 export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
+    const tabGroupId = useId();
     return (
         <div
+            role="tablist"
             className={cn(
                 "flex space-x-1 rounded-xl bg-[rgba(145,158,171,0.08)] dark:bg-white/[0.06] p-1",
                 className
@@ -26,6 +29,9 @@ export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
             {tabs.map((tab) => (
                 <button
                     key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
                     onClick={() => onChange(tab.id)}
                     className={cn(
                         "relative flex-1 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2",
@@ -39,7 +45,7 @@ export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
                 >
                     {activeTab === tab.id && (
                         <motion.span
-                            layoutId="bubble"
+                            layoutId={`bubble-${tabGroupId}`}
                             className="absolute inset-0 z-10 bg-white dark:bg-white/[0.08] shadow-sm rounded-lg"
                             transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                         />

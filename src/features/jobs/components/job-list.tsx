@@ -1,7 +1,9 @@
 "use client";
 
+import { getImageUrl } from "@/shared/lib/api-client";
+import { getErrorMessage } from "@/shared/lib/api-error";
 import { AlertTriangle,Loader2,RefreshCw,Search } from "lucide-react";
-import { Suspense,useCallback,useEffect,useMemo,useState } from "react";
+import { Suspense,useCallback,useEffect,useMemo,useRef,useState } from "react";
 import { jobApi,JobSearchParams } from "../api/job-api";
 import { useJobFilters } from "../hooks/useJobFilters";
 import { Job } from "../types/job";
@@ -50,24 +52,31 @@ function formatSalary(
   max: number | null,
   currency: string | null
 ): string {
-  const c = currency ?? "VND";
+  const c = (currency ?? "VND").toUpperCase();
+  const formatVal = (v: number) =>
+    c === "VND" ? `${(v / 1_000_000).toFixed(0)} triệu VND` : `${v.toLocaleString("en-US")} ${c}`;
   if (min != null && max != null) {
-    const fmtMin = (min / 1_000_000).toFixed(0);
-    const fmtMax = (max / 1_000_000).toFixed(0);
-    return `${fmtMin} - ${fmtMax} triệu ${c}`;
+    if (c === "VND") {
+      return `${(min / 1_000_000).toFixed(0)} - ${(max / 1_000_000).toFixed(0)} triệu VND`;
+    }
+    return `${min.toLocaleString("en-US")} - ${max.toLocaleString("en-US")} ${c}`;
   }
-  if (min != null) return `Từ ${(min / 1_000_000).toFixed(0)} triệu ${c}`;
-  if (max != null) return `Đến ${(max / 1_000_000).toFixed(0)} triệu ${c}`;
+  if (min != null) return `Từ ${formatVal(min)}`;
+  if (max != null) return `Đến ${formatVal(max)}`;
   return "Thỏa thuận";
 }
 
+interface JobWithMeta extends Job {
+  isRemote?: boolean;
+}
+
 /** Map API DTO to frontend Job type */
-function toJob(dto: JobResponse): Job {
+function toJob(dto: JobResponse): JobWithMeta {
   return {
     id: String(dto.id),
     title: dto.title,
     company: dto.companyName,
-    logoUrl: dto.companyLogoUrl ?? "/images/default-company.png",
+    logoUrl: getImageUrl(dto.companyLogoUrl) ?? "",
     location: dto.location ?? "",
     type: (JOB_TYPE_MAP[dto.jobType] ?? dto.jobType) as Job["type"],
     level: (JOB_LEVEL_MAP[dto.jobLevel] ?? dto.jobLevel) as Job["level"],
@@ -77,6 +86,7 @@ function toJob(dto: JobResponse): Job {
     skills: dto.skills?.map((s) => s.skillName) ?? [],
     status: dto.status === "CLOSED" ? "closed" : "open",
     deadline: dto.deadline ?? undefined,
+    isRemote: Boolean(dto.isRemote),
   };
 }
 
@@ -94,56 +104,67 @@ function JobListInner() {
     resetFilters,
   } = useJobFilters();
 
-  const [allJobs, setAllJobs] = useState<Job[]>([]);
+  const [allJobs, setAllJobs] = useState<JobWithMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
   const [applyJob, setApplyJob] = useState<Job | null>(null);
+  const reqIdRef = useRef(0);
 
   // ── Derive backend query params from UI tags ─────────
   const apiParams = useMemo<JobSearchParams>(() => {
     const params: JobSearchParams = {};
-    if (keyword) params.keyword = keyword;
-    if (location) params.location = location;
+    if (keyword.trim()) params.keyword = keyword.trim();
+    if (location.trim()) params.location = location.trim();
 
     // Map selected tags to backend params
     for (const tag of tags) {
       if (TAG_TO_JOB_TYPE[tag]) params.jobType = TAG_TO_JOB_TYPE[tag];
       if (TAG_TO_JOB_LEVEL[tag]) params.jobLevel = TAG_TO_JOB_LEVEL[tag];
-      if (tag === "Remote") {
-        // no backend isRemote param yet, will filter client-side
-      }
     }
     return params;
   }, [keyword, location, tags]);
 
-  // ── Fetch data ───────────────────────────────────────
+  // ── Fetch data (debounced + race-safe) ───────────────
   const fetchJobs = useCallback(async () => {
+    const reqId = ++reqIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const dtos = await jobApi.search(apiParams);
-      setAllJobs(dtos.map(toJob));
+      if (reqId === reqIdRef.current) {
+        setAllJobs(dtos.map(toJob));
+      }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Đã xảy ra lỗi";
-      setError(msg);
+      if (reqId === reqIdRef.current) {
+        setError(getErrorMessage(err, "Đã xảy ra lỗi khi tải danh sách việc làm."));
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [apiParams]);
 
   useEffect(() => {
-    fetchJobs();
+    const timer = setTimeout(() => {
+      void fetchJobs();
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      reqIdRef.current += 1;
+    };
   }, [fetchJobs]);
 
   // ── Client-side pagination ───────────────────────────
   const filteredJobs = useMemo(() => {
-    const jobs = allJobs;
+    let jobs = allJobs;
 
     // Handle "Remote" tag client-side (no backend param for isRemote)
     if (tags.includes("Remote")) {
-      // Remote tag is handled fully client-side since backend doesn't filter isRemote
-      // For now we just keep all returned jobs since backend handles most filters
+      jobs = jobs.filter(
+        (j) => j.isRemote || j.location.toLowerCase().includes("remote")
+      );
     }
 
     // Sort: saved jobs first, then by date

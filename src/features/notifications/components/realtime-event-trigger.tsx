@@ -5,7 +5,7 @@ import { useToastHelpers } from "@/shared/components/ui/toast";
 import { cn } from "@/shared/utils/cn";
 import { AnimatePresence,motion } from "framer-motion";
 import { Bell,BrainCircuit,Briefcase,Calendar,Sparkles,Zap } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface MockEvent {
     readonly label: string;
@@ -56,11 +56,19 @@ const MOCK_EVENTS: MockEvent[] = [
 export function RealtimeEventTrigger() {
     const toast = useToastHelpers();
     const [lastFired, setLastFired] = useState<string | null>(null);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (timerRef.current) clearTimeout(timerRef.current);
+        };
+    }, []);
 
     const handleFire = (event: MockEvent) => {
         event.fire(toast);
         setLastFired(event.label);
-        setTimeout(() => setLastFired(null), 1500);
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => setLastFired(null), 1500);
     };
 
     return (

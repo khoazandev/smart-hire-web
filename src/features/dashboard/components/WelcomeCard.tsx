@@ -57,7 +57,7 @@ export function WelcomeCard({ profileCompleteness = 0 }: WelcomeCardProps) {
                             Xem việc làm gợi ý
                         </Link>
                         <Link
-                            href="/jobs/search"
+                            href="/ai-job-search"
                             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white dark:bg-white/5 border border-[rgba(145,158,171,0.2)] dark:border-white/10 text-[#1C252E] dark:text-white hover:border-[#22C55E]/40 dark:hover:bg-white/10 text-sm font-semibold px-6 py-3 rounded-xl transition-all shadow-sm"
                         >
                             Tìm kiếm tự do

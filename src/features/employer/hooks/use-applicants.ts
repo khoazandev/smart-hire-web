@@ -53,9 +53,9 @@ function applyClientFilters(
   // Sort
   result.sort((a, b) => {
     if (sortBy === "score-desc")
-      return b.aiAnalysis.matchScore - a.aiAnalysis.matchScore;
+      return (b.aiAnalysis?.matchScore ?? -1) - (a.aiAnalysis?.matchScore ?? -1);
     if (sortBy === "score-asc")
-      return a.aiAnalysis.matchScore - b.aiAnalysis.matchScore;
+      return (a.aiAnalysis?.matchScore ?? -1) - (b.aiAnalysis?.matchScore ?? -1);
     if (sortBy === "date-desc")
       return (
         new Date(b.appliedAt).getTime() - new Date(a.appliedAt).getTime()

@@ -1,7 +1,10 @@
 "use client";
 
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import { useToastHelpers } from "@/shared/components/ui/toast";
+import { AVATAR_RULES, validateFile } from "@/shared/utils/file-validation";
 import { resolveAvatarUrl } from "@/shared/utils/resolve-avatar-url";
+import { toSafeHttpUrl } from "@/shared/utils/sanitize";
 import { AnimatePresence,motion } from "framer-motion";
 import { Camera,CheckCircle2,Github,Globe,Linkedin,Loader2,Mail,MapPin,Phone,Twitter,Upload,X } from "lucide-react";
 import { useEffect,useRef,useState } from "react";
@@ -20,10 +23,12 @@ const socialIcons: Record<SocialLink["platform"], React.ElementType> = {
 };
 
 export function ProfileHeader({ profile }: ProfileHeaderProps) {
-  const { uploadAvatar } = useProfileStore();
+  const uploadAvatar = useProfileStore((s) => s.uploadAvatar);
   const { user } = useAuth();
+  const toast = useToastHelpers();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const selectedFileRef = useRef<File | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
   const [isHoveringAvatar, setIsHoveringAvatar] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -33,6 +38,12 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
 
   useEffect(() => {
     setIsMounted(true);
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
   }, []);
 
   const handleAvatarClick = () => {
@@ -41,15 +52,20 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith("image/")) return;
+    const validation = validateFile(file, AVATAR_RULES);
+    if (!validation.valid) {
+      toast.error("Ảnh đại diện không hợp lệ", validation.errors[0]);
+      return;
+    }
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) return;
-
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
     const url = URL.createObjectURL(file);
+    previewUrlRef.current = url;
     selectedFileRef.current = file;
     setPreviewUrl(url);
     setShowPreview(true);
@@ -65,7 +81,10 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
     try {
       await uploadAvatar(file);
       // Success — clean up preview
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
       setPreviewUrl(null);
       setShowPreview(false);
       selectedFileRef.current = null;
@@ -78,8 +97,9 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
   };
 
   const handleCancelAvatar = () => {
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
     }
     setPreviewUrl(null);
     setShowPreview(false);
@@ -205,18 +225,21 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
               {/* Social Links */}
               {profile.socialLinks && profile.socialLinks.length > 0 && (
                 <div className="flex items-center gap-2 mt-4">
-                  {profile.socialLinks.map((link) => {
-                    const Icon = socialIcons[link.platform];
+                  {profile.socialLinks.map((link, index) => {
+                    const safeHref = toSafeHttpUrl(link.url);
+                    if (!safeHref) return null;
+                    const Icon = socialIcons[link.platform] ?? Globe;
                     return (
                       <motion.a
-                        key={link.platform}
-                        href={link.url}
+                        key={`${link.platform}-${link.url}-${index}`}
+                        href={safeHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         whileHover={{ scale: 1.05, y: -2 }}
                         whileTap={{ scale: 0.95 }}
                         className="w-10 h-10 rounded-xl flex items-center justify-center bg-[rgba(145,158,171,0.04)] dark:bg-[rgba(145,158,171,0.08)] border border-transparent hover:border-[#22C55E]/30 hover:bg-[#22C55E]/10 text-[#637381] dark:text-[#919EAB] hover:text-[#22C55E] transition-all"
                         title={link.platform}
+                        aria-label={link.platform}
                       >
                         <Icon className="h-[18px] w-[18px]" />
                       </motion.a>

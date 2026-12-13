@@ -98,7 +98,7 @@ export function CompanyInfoEditor({ company, onUpdate, onClose }: CompanyInfoEdi
                         </div>
 
                         {/* Form */}
-                        <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-6">
+                        <form id="company-info-form" onSubmit={handleSubmit} className="p-6 md:p-8 space-y-6">
                             {/* Section: Thông tin cơ bản */}
                             <FormSection
                                 icon={<Building2 className="w-4 h-4" />}
@@ -241,7 +241,7 @@ export function CompanyInfoEditor({ company, onUpdate, onClose }: CompanyInfoEdi
                             <div className="flex gap-4">
                                 <motion.button
                                     type="submit"
-                                    onClick={handleSubmit}
+                                    form="company-info-form"
                                     whileHover={{ scale: 1.02, y: -2 }}
                                     whileTap={{ scale: 0.98 }}
                                     className="flex-1 py-4 px-6 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white rounded-2xl font-semibold shadow-lg shadow-green-500/30 hover:shadow-xl hover:shadow-green-500/40 transition-all flex items-center justify-center gap-2"

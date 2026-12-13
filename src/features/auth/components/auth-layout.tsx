@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/shared/utils/sanitize";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
@@ -69,7 +70,7 @@ export function AuthLayout({
                     className="relative z-10 flex-1 flex items-center justify-center px-6"
                 >
                     <Image
-                        src="/assets/images/auth/login-background.svg"
+                        src={withBasePath("/assets/images/auth/login-background.svg")}
                         alt="SmartHire Illustration"
                         width={500}
                         height={500}

@@ -28,6 +28,7 @@ export function CVFileList() {
     const {
         cvFiles: files,
         isLoading,
+        error,
         fetchCvFiles,
         setPrimaryCv,
         deleteCvFile,
@@ -343,6 +344,17 @@ export function CVFileList() {
                         <div className="flex justify-center items-center h-48">
                             <Loader2 className="w-8 h-8 text-green-500 animate-spin" />
                         </div>
+                    ) : error && files.length === 0 ? (
+                        <div className="text-center py-16 space-y-4">
+                            <p className="text-sm font-medium text-red-500">{error}</p>
+                            <button
+                                type="button"
+                                onClick={() => void fetchCvFiles()}
+                                className="px-5 py-2 rounded-full bg-green-500 hover:bg-green-600 text-white text-sm font-semibold transition-colors"
+                            >
+                                Thử lại
+                            </button>
+                        </div>
                     ) : (
                         <AnimatePresence mode="popLayout">
                             {filteredFiles.length > 0 ? (
@@ -366,6 +378,7 @@ export function CVFileList() {
                                 ))
                             ) : (
                                 <motion.div
+                                    key="empty-cv-files"
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     className="text-center py-16"

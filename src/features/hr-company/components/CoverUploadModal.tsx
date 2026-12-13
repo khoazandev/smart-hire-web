@@ -27,18 +27,37 @@ export function CoverUploadModal({ currentCover, onUpload, onClose }: CoverUploa
     const [selectedSample, setSelectedSample] = React.useState<string | null>(null);
     const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
     const [isDragging, setIsDragging] = React.useState(false);
+    const [fileError, setFileError] = React.useState<string | null>(null);
     const inputRef = React.useRef<HTMLInputElement>(null);
 
+    React.useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onClose();
+        };
+        document.addEventListener("keydown", onKeyDown);
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, [onClose]);
+
+    const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+    const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
     const handleFileSelect = (file: File) => {
-        if (file && file.type.startsWith("image/")) {
-            setSelectedFile(file);
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setPreview(reader.result as string);
-                setSelectedSample(null);
-            };
-            reader.readAsDataURL(file);
+        if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+            setFileError("Chỉ chấp nhận ảnh định dạng PNG, JPG hoặc WEBP.");
+            return;
         }
+        if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
+            setFileError("Kích thước ảnh không được vượt quá 5MB.");
+            return;
+        }
+        setFileError(null);
+        setSelectedFile(file);
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setPreview(reader.result as string);
+            setSelectedSample(null);
+        };
+        reader.readAsDataURL(file);
     };
 
     const handleDrop = (e: React.DragEvent) => {
@@ -75,6 +94,9 @@ export function CoverUploadModal({ currentCover, onUpload, onClose }: CoverUploa
                 onClick={onClose}
             >
                 <motion.div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Đổi ảnh bìa công ty"
                     initial={{ scale: 0.9, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0.9, opacity: 0 }}
@@ -88,6 +110,8 @@ export function CoverUploadModal({ currentCover, onUpload, onClose }: CoverUploa
                             Đổi ảnh bìa
                         </h2>
                         <button
+                            type="button"
+                            aria-label="Đóng"
                             onClick={onClose}
                             className="p-2 hover:bg-[#22c55e]/10 dark:hover:bg-white/[0.06] rounded-full transition-colors"
                         >
@@ -141,14 +165,18 @@ export function CoverUploadModal({ currentCover, onUpload, onClose }: CoverUploa
                             <input
                                 ref={inputRef}
                                 type="file"
-                                accept="image/*"
+                                accept="image/png,image/jpeg,image/webp"
                                 onChange={(e) => {
                                     const file = e.target.files?.[0];
+                                    e.target.value = "";
                                     if (file) handleFileSelect(file);
                                 }}
                                 className="hidden"
                             />
                         </div>
+                        {fileError && (
+                            <p className="text-sm font-medium text-red-500" role="alert">{fileError}</p>
+                        )}
 
                         {/* Sample Images */}
                         <div>

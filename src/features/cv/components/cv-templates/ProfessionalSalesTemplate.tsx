@@ -1,12 +1,13 @@
 "use client";
 
+import { toSafeHttpUrl } from '@/shared/utils/sanitize';
 import { Award,Calendar,Globe,Languages,Mail,MapPin,Phone,ShieldCheck } from 'lucide-react';
 import { useEditableCV } from '../../hooks/useEditableCV';
 import { CVSection,useSectionLayout } from '../../hooks/useSectionLayout';
 import { formatDateRange } from '../../utils/format-date';
 import { CVSectionWrapper } from '../CVSectionWrapper';
 import { CVItemWrapper } from '../inline-edit/CVItemWrapper';
-import type { TemplateProps } from './template-props';
+import { skillLevelToPercent, type TemplateProps } from './template-props';
 
 export function ProfessionalSalesTemplate({ data, editable, onDataChange, sectionOrder, hiddenSections, showSectionToolbar, onSectionAction }: TemplateProps) {
     const { personalInfo, summary, experience, education, skills, projects, languages, certifications, awards } = data;
@@ -24,7 +25,7 @@ export function ProfessionalSalesTemplate({ data, editable, onDataChange, sectio
         { key: 'experience', visible: isVisible('experience') && experience.length > 0 },
         { key: 'certifications', visible: isVisible('certifications') && !!certifications && certifications.length > 0 },
         { key: 'awards', visible: isVisible('awards') && !!awards && awards.length > 0 },
-        { key: 'projects', visible: isVisible('projects') && (!awards || awards.length === 0) && projects.length > 0 },
+        { key: 'projects', visible: isVisible('projects') && projects.length > 0 },
     ];
 
     const sortedSidebar = sidebarSections.filter(s => s.visible).sort((a, b) => sectionIndex(a.key) - sectionIndex(b.key));
@@ -75,7 +76,7 @@ export function ProfessionalSalesTemplate({ data, editable, onDataChange, sectio
                                     <div className="w-full bg-[#fcece6] border border-[#eddcd2] rounded-full h-2">
                                         <div
                                             className="h-full bg-[#8e5252] rounded-full"
-                                            style={{ width: `${skill.level}%` }}
+                                            style={{ width: `${skillLevelToPercent(skill.level)}%` }}
                                         />
                                     </div>
                                 </div>
@@ -202,7 +203,7 @@ export function ProfessionalSalesTemplate({ data, editable, onDataChange, sectio
                     <CVSectionWrapper key="projects" section="projects" index={colIndex} total={colTotal} columnSections={mainItems} showToolbar={showSectionToolbar} onAction={onSectionAction} hiddenSections={hiddenSections} onAddItem={e.arrayHelpers.addProject}>
                     <section>
                         <h3 className="text-xl font-bold text-[#8e5252] uppercase mb-4 flex items-center gap-2">
-                            Danh hiệu & Giải thưởng
+                            Dự án
                         </h3>
                         <div className="space-y-4">
                             {projects.map((proj, projIdx) => (
@@ -263,14 +264,21 @@ export function ProfessionalSalesTemplate({ data, editable, onDataChange, sectio
                                 <span>{e.personalField('location')}</span>
                             </div>
                         )}
-                        {personalInfo.socials?.map(social => (
-                            <div key={social.id} className="flex items-center gap-2">
-                                <Globe className="w-4 h-4 text-[#8e5252]" />
-                                <a href={`https://${social.url}`} target="_blank" rel="noopener noreferrer" className="hover:underline truncate text-slate-700">
-                                    {social.url}
-                                </a>
-                            </div>
-                        ))}
+                        {personalInfo.socials?.map(social => {
+                            const safeSocialUrl = toSafeHttpUrl(social.url);
+                            return (
+                                <div key={social.id} className="flex items-center gap-2">
+                                    <Globe className="w-4 h-4 text-[#8e5252]" />
+                                    {safeSocialUrl ? (
+                                        <a href={safeSocialUrl} target="_blank" rel="noopener noreferrer" className="hover:underline truncate text-slate-700">
+                                            {social.url}
+                                        </a>
+                                    ) : (
+                                        <span className="truncate text-slate-700">{social.url}</span>
+                                    )}
+                                </div>
+                            );
+                        })}
                     </div>
                 </section>
                 {sortedSidebar.map((s, i) => renderSidebarSection(s.key, i))}

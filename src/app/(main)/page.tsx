@@ -11,7 +11,7 @@ export default function Home() {
         <ParticleBackground showRings={true} />
       </div>
 
-      <main className="flex flex-col items-center w-full relative z-10">
+      <div className="flex flex-col items-center w-full relative z-10">
         <HeroSection />
         <FeaturesSection />
         <HighlightFeaturesSection />
@@ -19,7 +19,7 @@ export default function Home() {
         <ResumeBuilderSection />
         <TestimonialsSection />
         <StatsSection />
-      </main>
+      </div>
     </div>
   );
 }

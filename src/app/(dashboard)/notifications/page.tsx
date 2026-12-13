@@ -8,6 +8,7 @@ NotificationFilters,
 import { RealtimeEventTrigger } from "@/features/notifications/components/realtime-event-trigger";
 import { useNotificationStore } from "@/features/notifications/stores/notification-store";
 import { Button } from "@/shared/components/ui/button";
+import { cn } from "@/shared/utils/cn";
 import { AnimatePresence,motion } from "framer-motion";
 import { BellRing,CheckCheck,Inbox,Loader2 } from "lucide-react";
 import { useEffect,useMemo,useState } from "react";
@@ -17,6 +18,7 @@ export default function NotificationsPage() {
         notifications, 
         unreadCount, 
         isLoading, 
+        error,
         fetchNotifications, 
         markAsRead, 
         markAllAsRead, 
@@ -103,80 +105,86 @@ export default function NotificationsPage() {
                         />
                     </motion.div>
 
-                    {/* Mock trigger - helpful for testing */}
-                    <motion.div
-                        initial={{ opacity: 0, x: 10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.15 }}
-                    >
-                        <RealtimeEventTrigger />
-                    </motion.div>
+                    {/* Dev-only mock trigger */}
+                    {process.env.NODE_ENV === "development" && (
+                        <motion.div
+                            initial={{ opacity: 0, x: 10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: 0.15 }}
+                        >
+                            <RealtimeEventTrigger />
+                        </motion.div>
+                    )}
                 </div>
 
                 {/* Notification List */}
                 <div className="space-y-4">
-                    <AnimatePresence mode="popLayout" initial={false}>
-                        {filteredNotifications.length > 0 ? (
-                            <>
-                                {filteredNotifications.map((notification, index) => (
-                                    <NotificationCard
-                                        key={notification.id}
-                                        notification={notification}
-                                        onMarkRead={(id) => markAsRead(Number(id))}
-                                        index={index}
-                                    />
-                                ))}
-                                
-                                {currentPage < totalPages - 1 && (
-                                    <div className="flex justify-center pt-8 pb-4">
-                                        <Button
-                                            variant="ghost"
-                                            onClick={handleLoadMore}
-                                            disabled={isLoading}
-                                            className="text-[#637381] hover:text-[#22c55e] hover:bg-[#22c55e]/5 font-bold"
-                                        >
-                                            {isLoading ? (
-                                                <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                                            ) : null}
-                                            Tải thêm thông báo
-                                        </Button>
-                                    </div>
-                                )}
-                            </>
-                        ) : isLoading ? (
-                            <div className="flex flex-col items-center justify-center py-24 space-y-4">
-                                <Loader2 className="w-10 h-10 text-[#22c55e] animate-spin" />
-                                <p className="text-[#637381] font-medium">Đang tải thông báo...</p>
-                            </div>
-                        ) : (
-                            <motion.div
-                                key="empty"
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                className="flex flex-col items-center justify-center py-24 text-center bg-white dark:bg-[#1C252E] rounded-3xl border border-[rgba(145,158,171,0.12)] shadow-sm"
+                    {filteredNotifications.length > 0 ? (
+                        <AnimatePresence mode="popLayout" initial={false}>
+                            {filteredNotifications.map((notification, index) => (
+                                <NotificationCard
+                                    key={notification.id}
+                                    notification={notification}
+                                    onMarkRead={(id) => markAsRead(Number(id))}
+                                    index={index}
+                                />
+                            ))}
+                        </AnimatePresence>
+                    ) : isLoading ? (
+                        <div className="flex flex-col items-center justify-center py-24 space-y-4">
+                            <Loader2 className="w-10 h-10 text-[#22c55e] animate-spin" />
+                            <p className="text-[#637381] font-medium">Đang tải thông báo...</p>
+                        </div>
+                    ) : error ? (
+                        <div className="flex flex-col items-center justify-center py-20 px-6 text-center bg-white dark:bg-[#1C252E] rounded-3xl border border-red-200 dark:border-red-800/40 shadow-sm space-y-4">
+                            <p className="text-base font-semibold text-red-500">{error}</p>
+                            <Button
+                                type="button"
+                                onClick={() => void fetchNotifications(0)}
+                                className="rounded-full bg-[#22c55e] hover:bg-[#16a34a] text-white"
                             >
-                                <div className="w-20 h-20 rounded-full bg-[rgba(145,158,171,0.08)] dark:bg-white/[0.04] flex items-center justify-center mb-6">
-                                    <Inbox className="w-10 h-10 text-[#C4CDD5] dark:text-[#637381]" />
-                                </div>
-                                <h3 className="text-xl font-bold text-[#1C252E] dark:text-white mb-2">
-                                    Không có thông báo
-                                </h3>
-                                <p className="text-[#637381] dark:text-[#919EAB] max-w-xs">
-                                    {filter === "unread"
-                                        ? "Tuyệt vời! Bạn đã đọc sạch sẽ mọi thông báo mới rồi 🚀"
-                                        : "Vùng đất này có vẻ yên tĩnh... Hiện tại chưa có thông báo nào dành cho bạn."}
-                                </p>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
+                                Thử lại
+                            </Button>
+                        </div>
+                    ) : (
+                        <motion.div
+                            key="empty"
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="flex flex-col items-center justify-center py-24 text-center bg-white dark:bg-[#1C252E] rounded-3xl border border-[rgba(145,158,171,0.12)] shadow-sm"
+                        >
+                            <div className="w-20 h-20 rounded-full bg-[rgba(145,158,171,0.08)] dark:bg-white/[0.04] flex items-center justify-center mb-6">
+                                <Inbox className="w-10 h-10 text-[#C4CDD5] dark:text-[#637381]" />
+                            </div>
+                            <h3 className="text-xl font-bold text-[#1C252E] dark:text-white mb-2">
+                                Không có thông báo
+                            </h3>
+                            <p className="text-[#637381] dark:text-[#919EAB] max-w-xs">
+                                {filter === "unread"
+                                    ? "Tuyệt vời! Bạn đã đọc sạch sẽ mọi thông báo mới rồi 🚀"
+                                    : "Vùng đất này có vẻ yên tĩnh... Hiện tại chưa có thông báo nào dành cho bạn."}
+                            </p>
+                        </motion.div>
+                    )}
+
+                    {currentPage < totalPages - 1 && (
+                        <div className="flex justify-center pt-8 pb-4">
+                            <Button
+                                variant="ghost"
+                                onClick={handleLoadMore}
+                                disabled={isLoading}
+                                className="text-[#637381] hover:text-[#22c55e] hover:bg-[#22c55e]/5 font-bold"
+                            >
+                                {isLoading ? (
+                                    <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                                ) : null}
+                                Tải thêm thông báo
+                            </Button>
+                        </div>
+                    )}
                 </div>
             </div>
         </section>
     );
-}
-
-// Internal cn helper if not available from shared utility
-function cn(...inputs: unknown[]) {
-    return inputs.filter(Boolean).join(" ");
 }
 

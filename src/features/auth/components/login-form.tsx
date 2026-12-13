@@ -7,20 +7,25 @@ import Link from "next/link";
 import { useRouter,useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import * as z from "zod";
 // GitHub SVG icon (inline — no extra dep needed)
 
 import { Button } from "@/shared/components/ui/button";
 import { getErrorMessage } from "@/shared/lib/api-error";
 import { Input } from "@/shared/components/ui/input";
 import { useToastHelpers } from "@/shared/components/ui/toast";
+import { getSafeRedirectPath } from "@/shared/utils/sanitize";
 import { useAuth } from "../hooks/use-auth";
-import { tokenStorage } from "../lib/token-storage";
+import { clearSessionCookie, tokenStorage } from "../lib/token-storage";
+import { loginSchema, type LoginSchema } from "../schemas/login-schema";
 
-const loginSchema = z.object({
-    email: z.string().email("Vui lòng nhập địa chỉ email hợp lệ"),
-    password: z.string().min(6, "Mật khẩu phải có ít nhất 6 ký tự"),
-});
+function generateOAuthState(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+    }
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export function LoginForm() {
     const [isLoading, setIsLoading] = useState(false);
@@ -28,46 +33,57 @@ export function LoginForm() {
     const toastHelpers = useToastHelpers();
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { login, user: _user } = useAuth();
+    const { login } = useAuth();
 
     // Show GitHub error from redirect (e.g. ?error=...)
     const githubError = searchParams.get("error");
 
     const handleGitHubLogin = () => {
-        // ── Clear any stale session first ──────────────────────────
-        tokenStorage.clearTokens();
-        if (typeof document !== "undefined") {
-            document.cookie = "smarthire-session=; path=/; SameSite=Lax; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-        }
-
         const clientId = process.env.NEXT_PUBLIC_GITHUB_CLIENT_ID;
         const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
+        if (!clientId || !apiBase) {
+            toastHelpers.error("Chưa cấu hình GitHub OAuth", "Vui lòng liên hệ quản trị viên.");
+            return;
+        }
+
+        // ── Clear any stale session first ──────────────────────────
+        tokenStorage.clearTokens();
+        clearSessionCookie();
+
         // Strip /v1 suffix to get the base API URL for OAuth callback
         const oauthBase = apiBase.replace(/\/v1$/, "");
         const redirectUri = encodeURIComponent(`${oauthBase}/auth/github/callback`);
         const scope = encodeURIComponent("user:email");
-        const state = crypto.randomUUID();
-        sessionStorage.setItem("smarthire-github-oauth-state", state);
-        window.location.href = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}&state=${encodeURIComponent(state)}`;
+        const state = generateOAuthState();
+        try {
+            sessionStorage.setItem("smarthire-github-oauth-state", state);
+        } catch {
+            // sessionStorage unavailable
+        }
+        window.location.href = `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${redirectUri}&scope=${scope}&state=${encodeURIComponent(state)}`;
     };
 
     const {
         register,
         handleSubmit,
         formState: { errors },
-    } = useForm<z.infer<typeof loginSchema>>({
+    } = useForm<LoginSchema>({
         resolver: zodResolver(loginSchema),
     });
 
-    const onSubmit = async (data: z.infer<typeof loginSchema>) => {
+    const onSubmit = async (data: LoginSchema) => {
         setIsLoading(true);
         try {
             const sessionUser = await login(data.email, data.password);
             toastHelpers.success("Đăng nhập thành công!", "Chào mừng trở lại SmartHire.");
 
-            const callbackUrl = searchParams.get("callbackUrl");
-            if (callbackUrl) {
-                router.push(callbackUrl);
+            const rawRedirect =
+                searchParams.get("next") ??
+                searchParams.get("callbackUrl") ??
+                searchParams.get("redirect");
+            const safeRedirect = rawRedirect ? getSafeRedirectPath(rawRedirect, "") : "";
+            if (safeRedirect) {
+                router.push(safeRedirect);
             } else if (sessionUser.role === "candidate" && sessionUser.isOnboarded === false) {
                 // Candidate hasn't completed onboarding yet
                 router.push("/dashboard/onboarding");
@@ -138,6 +154,7 @@ export function LoginForm() {
                         <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                             className="absolute right-3 top-[38px] text-[#919EAB] hover:text-[#637381] dark:hover:text-[#C4CDD5] transition-colors"
                         >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -187,7 +204,7 @@ export function LoginForm() {
                         <span>Tiếp tục với GitHub</span>
                     </button>
                     {githubError && (
-                        <p className="mt-2 text-xs text-red-500 text-center">{decodeURIComponent(githubError)}</p>
+                        <p className="mt-2 text-xs text-red-500 text-center">{githubError}</p>
                     )}
                 </motion.div>
 

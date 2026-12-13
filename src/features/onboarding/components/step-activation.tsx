@@ -1,6 +1,9 @@
 "use client";
 
 import { Button } from "@/shared/components/ui/button";
+import { useToastHelpers } from "@/shared/components/ui/toast";
+import { getErrorMessage } from "@/shared/lib/api-error";
+import { CV_RULES, validateFile } from "@/shared/utils/file-validation";
 import { AnimatePresence,motion } from "framer-motion";
 import { CheckCircle2 } from "lucide-react";
 import { useCallback,useEffect,useRef,useState } from "react";
@@ -16,8 +19,10 @@ export function StepActivation({ onNext, onBack }: StepActivationProps) {
     const [isUploading, setIsUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
     const [progressText, setProgressText] = useState("Đang trích xuất các kỹ năng và kinh nghiệm chính...");
+    const toast = useToastHelpers();
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const pollingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const clearPollingInterval = useCallback(() => {
         if (pollingIntervalRef.current) {
@@ -26,9 +31,12 @@ export function StepActivation({ onNext, onBack }: StepActivationProps) {
         }
     }, []);
 
-    // Cleanup interval on unmount
+    // Cleanup interval & timeout on unmount
     useEffect(() => {
-        return clearPollingInterval;
+        return () => {
+            clearPollingInterval();
+            if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
+        };
     }, [clearPollingInterval]);
 
     const handleContinue = () => {
@@ -45,7 +53,14 @@ export function StepActivation({ onNext, onBack }: StepActivationProps) {
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = "";
         if (!file) return;
+
+        const validation = validateFile(file, CV_RULES);
+        if (!validation.valid) {
+            toast.error("File CV không hợp lệ", validation.errors[0]);
+            return;
+        }
 
         setIsUploading(true);
         setUploadProgress(10);
@@ -77,17 +92,19 @@ export function StepActivation({ onNext, onBack }: StepActivationProps) {
                 setUploadProgress(100);
                 setProgressText("Trích xuất thành công");
                 
-                setTimeout(() => {
+                nextTimerRef.current = setTimeout(() => {
                     onNext("ai", parseRes.data);
                 }, 800);
             } else {
                 console.error("AI Parsing failed:", parseRes.message);
                 setIsUploading(false);
-                // Could add toast here
+                toast.error("Không thể phân tích CV", parseRes.message || "AI không thể đọc file này. Vui lòng thử file khác.");
             }
         } catch (error) {
+            clearPollingInterval();
             console.error("Error during CV upload/parsing:", error);
             setIsUploading(false);
+            toast.error("Tải lên CV thất bại", getErrorMessage(error, "Vui lòng thử lại sau."));
         }
     };
 

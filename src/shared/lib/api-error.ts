@@ -63,5 +63,9 @@ export function getErrorMessage(
     return "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng.";
   }
 
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+
   return fallback;
 }

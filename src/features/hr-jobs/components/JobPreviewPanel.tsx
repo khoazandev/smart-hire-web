@@ -23,6 +23,7 @@ Trash2,
 Users,
 X
 } from "lucide-react";
+import { getErrorMessage } from "@/shared/lib/api-error";
 import { MOCK_COMPANIES } from "../../hr-company/data/mock-companies";
 import { useCompanyStore } from "../../hr-company/stores/company-store";
 import { useJobStore } from "../stores/job-store";
@@ -44,16 +45,24 @@ export function JobPreviewPanel({ onViewApplicants }: { onViewApplicants?: (job:
         selectJob(null);
     };
 
-    const handlePause = () => {
+    const handlePause = async () => {
         const wasDraft = job.status === "DRAFT";
-        toggleJobStatus(job.id);
-        toast.success(wasDraft ? "Đã mở lại tin tuyển dụng" : "Đã chuyển về bản nháp", job.title);
+        try {
+            await toggleJobStatus(job.id);
+            toast.success(wasDraft ? "Đã mở lại tin tuyển dụng" : "Đã chuyển về bản nháp", job.title);
+        } catch (err) {
+            toast.error("Cập nhật trạng thái thất bại", getErrorMessage(err, "Vui lòng thử lại."));
+        }
     };
 
-    const handleDelete = () => {
-        deleteJob(job.id);
-        handleClose();
-        toast.warning("Đã chuyển vào mục Đã đóng", job.title);
+    const handleDelete = async () => {
+        try {
+            await deleteJob(job.id);
+            handleClose();
+            toast.warning("Đã chuyển vào mục Đã đóng", job.title);
+        } catch (err) {
+            toast.error("Đóng tin thất bại", getErrorMessage(err, "Vui lòng thử lại."));
+        }
     };
 
     const formatSalary = (min?: number, max?: number) => {
@@ -65,7 +74,9 @@ export function JobPreviewPanel({ onViewApplicants }: { onViewApplicants?: (job:
     };
 
     const daysAgo = (dateStr: string) => {
-        const diff = Date.now() - new Date(dateStr).getTime();
+        const time = new Date(dateStr).getTime();
+        if (Number.isNaN(time)) return "";
+        const diff = Math.max(0, Date.now() - time);
         const days = Math.floor(diff / (1000 * 60 * 60 * 24));
         if (days === 0) return "Hôm nay";
         if (days === 1) return "Hôm qua";
@@ -85,14 +96,14 @@ export function JobPreviewPanel({ onViewApplicants }: { onViewApplicants?: (job:
         });
     };
 
-    // Status config
+    // Status config (backend returns uppercase OPEN/CLOSED/DRAFT)
     const statusMap: Record<string, { label: string; color: string; dot: string }> = {
-        open: { label: "Đang tuyển", color: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
-        closed: { label: "Đã đóng", color: "bg-gray-100 text-gray-600 border-gray-200", dot: "bg-gray-400" },
-        paused: { label: "Tạm dừng", color: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" },
-        draft: { label: "Bản nháp", color: "bg-[#22c55e]/10 text-[#22c55e] border-[#22c55e]/30", dot: "bg-[#22c55e]" },
+        OPEN: { label: "Đang tuyển", color: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
+        CLOSED: { label: "Đã đóng", color: "bg-gray-100 text-gray-600 border-gray-200", dot: "bg-gray-400" },
+        PAUSED: { label: "Tạm dừng", color: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" },
+        DRAFT: { label: "Bản nháp", color: "bg-[#22c55e]/10 text-[#22c55e] border-[#22c55e]/30", dot: "bg-[#22c55e]" },
     };
-    const status = statusMap[job.status] || statusMap.draft;
+    const status = statusMap[job.status?.toUpperCase()] || statusMap.DRAFT;
 
     return (
         <motion.div

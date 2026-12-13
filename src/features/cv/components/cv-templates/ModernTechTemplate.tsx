@@ -1,5 +1,6 @@
 "use client";
 
+import { toSafeHttpUrl } from '@/shared/utils/sanitize';
 import { Globe,Mail,MapPin,Phone } from 'lucide-react';
 import React from 'react';
 import { useEditableCV } from '../../hooks/useEditableCV';
@@ -195,11 +196,15 @@ export function ModernTechTemplate({ data, editable, onDataChange, sectionOrder,
                                 <div className="bg-slate-50 p-5 rounded-xl hover:bg-white hover:shadow-md transition-all border border-transparent hover:border-slate-100">
                                     <div className="flex justify-between items-start mb-2">
                                         <h4 className="font-bold text-slate-800 text-sm">{e.projectField(projIdx, 'name')}</h4>
-                                        {project.link && (
-                                            <a href={project.link} target="_blank" rel="noreferrer" className="text-[10px] text-rose-600 hover:underline flex items-center gap-1 bg-white px-2 py-0.5 rounded-full shadow-sm">
-                                                Link <Globe className="w-3 h-3" />
-                                            </a>
-                                        )}
+                                        {(() => {
+                                            const safeProjectLink = toSafeHttpUrl(project.link);
+                                            if (!safeProjectLink) return null;
+                                            return (
+                                                <a href={safeProjectLink} target="_blank" rel="noopener noreferrer" className="text-[10px] text-rose-600 hover:underline flex items-center gap-1 bg-white px-2 py-0.5 rounded-full shadow-sm">
+                                                    Link <Globe className="w-3 h-3" />
+                                                </a>
+                                            );
+                                        })()}
                                     </div>
                                     <div className="flex flex-wrap gap-1.5 mb-3">
                                         {project.technologies.map((tech) => (
@@ -288,12 +293,19 @@ export function ModernTechTemplate({ data, editable, onDataChange, sectionOrder,
                                     <span>{e.personalField('location')}</span>
                                 </div>
                             )}
-                            {personalInfo.socials?.map(social => (
-                                <div key={social.id} className="flex items-center gap-2 hover:text-rose-600 transition-colors">
-                                    <div className="p-1.5 bg-rose-50 rounded-full text-rose-600"><Globe className="w-3.5 h-3.5" /></div>
-                                    <a href={`https://${social.url}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{social.url}</a>
-                                </div>
-                            ))}
+                            {personalInfo.socials?.map(social => {
+                                const safeSocialUrl = toSafeHttpUrl(social.url);
+                                return (
+                                    <div key={social.id} className="flex items-center gap-2 hover:text-rose-600 transition-colors">
+                                        <div className="p-1.5 bg-rose-50 rounded-full text-rose-600"><Globe className="w-3.5 h-3.5" /></div>
+                                        {safeSocialUrl ? (
+                                            <a href={safeSocialUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">{social.url}</a>
+                                        ) : (
+                                            <span>{social.url}</span>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
                 </div>

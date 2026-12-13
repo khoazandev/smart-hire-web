@@ -12,7 +12,7 @@ X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname,useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef,useState } from "react";
 
 // ─── Nav Links ─────────────────────────────────────
 export type NavItem = {
@@ -46,7 +46,7 @@ const employerLinks: NavItem[] = [
 // ─── Header Component ───────────────────────────────────
 export function Header() {
     const [isVisible, setIsVisible] = useState(true);
-    const [lastScrollY, setLastScrollY] = useState(0);
+    const lastScrollYRef = useRef(0);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const { scrollY } = useScroll();
     const { user, isLoading: _isLoading, logout } = useAuth();
@@ -57,9 +57,9 @@ export function Header() {
         if (latest < 50) {
             setIsVisible(true);
         } else {
-            setIsVisible(latest < lastScrollY ? true : false);
+            setIsVisible(latest < lastScrollYRef.current);
         }
-        setLastScrollY(latest);
+        lastScrollYRef.current = latest;
     });
 
     // ─── Hide on dashboard routes (they have their own Sidebar + Topbar) ───
@@ -90,6 +90,12 @@ export function Header() {
     };
 
     const navItems = user?.role === "hr" ? employerLinks : navLinks;
+    const dashboardHref =
+        user?.role === "admin"
+            ? "/admin/dashboard"
+            : user?.role === "hr"
+                ? "/employer/dashboard"
+                : "/dashboard";
 
     return (
         <motion.header
@@ -115,7 +121,10 @@ export function Header() {
                             const isActive = item.href === pathname || (item.children && item.children.some(child => child.href === pathname));
                             return item.children ? (
                                 <div key={item.label} className="relative group">
-                                    <button className={cn(
+                                    <button
+                                        type="button"
+                                        aria-haspopup="menu"
+                                        className={cn(
                                         "flex items-center gap-1.5 text-sm font-medium transition-colors py-2",
                                         isActive ? "text-[#22c55e]" : "text-[#637381] dark:text-[#919EAB] group-hover:text-[#1C252E] dark:group-hover:text-white"
                                     )}>
@@ -162,7 +171,12 @@ export function Header() {
                         <div className="hidden md:flex items-center gap-3">
                             {user ? (
                                 <div className="relative group">
-                                    <button className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full border border-[rgba(145,158,171,0.2)] hover:border-[#22c55e]/50 hover:bg-[rgba(145,158,171,0.04)] transition-all">
+                                    <button
+                                        type="button"
+                                        aria-haspopup="menu"
+                                        aria-label="Menu tài khoản"
+                                        className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full border border-[rgba(145,158,171,0.2)] hover:border-[#22c55e]/50 hover:bg-[rgba(145,158,171,0.04)] transition-all"
+                                    >
                                         <AvatarInitials
                                             initials={user.fullName ? user.fullName.charAt(0).toUpperCase() : "U"}
                                             size="sm"
@@ -176,12 +190,13 @@ export function Header() {
                                     <div className="absolute right-0 top-full pt-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
                                         <div className="w-48 bg-white dark:bg-[#1C252E] rounded-xl shadow-xl border border-[rgba(145,158,171,0.12)] p-2 backdrop-blur-xl">
                                             <Link
-                                                href={user.role === "hr" ? "/employer/dashboard" : "/dashboard"}
+                                                href={dashboardHref}
                                                 className="block px-4 py-2.5 text-sm font-medium text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white hover:bg-[rgba(145,158,171,0.04)] dark:hover:bg-[rgba(145,158,171,0.08)] rounded-lg transition-colors"
                                             >
                                                 Bảng điều khiển
                                             </Link>
                                             <button
+                                                type="button"
                                                 onClick={() => {
                                                     logout();
                                                     router.push("/login");
@@ -213,6 +228,9 @@ export function Header() {
 
                         {/* Mobile Menu Button */}
                         <button
+                            type="button"
+                            aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
+                            aria-expanded={mobileMenuOpen}
                             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                             className="md:hidden p-2 text-[#637381] dark:text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white transition-colors"
                         >
@@ -286,13 +304,14 @@ export function Header() {
                                             </div>
                                         </div>
                                         <Link
-                                            href={user.role === "hr" ? "/employer/dashboard" : "/dashboard"}
+                                            href={dashboardHref}
                                             onClick={() => setMobileMenuOpen(false)}
                                             className="block text-center text-base font-semibold py-2.5 rounded-lg border border-[rgba(145,158,171,0.32)] dark:border-white/20 text-[#1C252E] dark:text-white hover:bg-[rgba(145,158,171,0.08)] dark:hover:bg-white/[0.06] transition-colors"
                                         >
                                             Bảng điều khiển
                                         </Link>
                                         <button
+                                            type="button"
                                             onClick={() => {
                                                 logout();
                                                 setMobileMenuOpen(false);

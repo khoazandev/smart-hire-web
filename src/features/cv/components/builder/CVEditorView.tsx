@@ -7,7 +7,6 @@ import { CVPageBreakOverlay } from "@/features/cv/components/CVPageBreakOverlay"
 import type { SectionAction } from "@/features/cv/components/CVSectionToolbar";
 import { usePDFExport } from "@/features/cv/hooks/usePDFExport";
 import { useCVBuilderStore,type SidebarTab } from "@/features/cv/stores/cv-builder-store";
-import { useCvFileStore } from "@/features/cv/stores/cv-file-store";
 import { CVSection } from "@/features/cv/types/types";
 import { addEmptySectionEntry } from "@/features/cv/utils/create-empty-section-entry";
 import { getEmptySections } from "@/features/cv/utils/get-empty-sections";
@@ -66,7 +65,6 @@ export function CVEditorView() {
 
     // 5. PDF Export Configured for Backend Puppeteer Rendering
     const { isExporting, handleExportPDF: executePDFExport } = usePDFExport(cvData, templateId, designTokens);
-    const { uploadCvFile } = useCvFileStore();
     const { addToast } = useToast();
     const [isSavingToServer, setIsSavingToServer] = React.useState(false);
 
@@ -151,18 +149,8 @@ export function CVEditorView() {
                 }
             }
 
-            // Xuất bản PDF tự động
-            addToast("Đang tạo tệp PDF bản cứng...", "info");
-            const pdfBlob = await cvApi.exportPDF({
-                templateId: templateId,
-                cvData: cvData,
-                design: designTokens
-            });
-
-            // Upload file PDF vào DB (CvFile thuộc về Candidate Profile)
-            const file = new File([pdfBlob], fileName, { type: "application/pdf" });
-            await uploadCvFile(file, true, "BUILDER");
-
+            // Structured CV data is persisted via createCV/updateCV above.
+            // Avoid uploading the placeholder "Demo PDF Export" blob from cvApi.exportPDF.
             addToast("Đã lưu thiết kế CV thành công vào hồ sơ!", "success", 4000);
         } catch (error) {
             console.error("Lưu CV thất bại:", error);
@@ -189,6 +177,8 @@ export function CVEditorView() {
                 <div className="flex items-center gap-3">
                     {/* Back button */}
                     <button
+                        type="button"
+                        aria-label="Quay lại thư viện mẫu CV"
                         onClick={() => setView("gallery")}
                         className="p-2 rounded-xl text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
                     >
@@ -219,11 +209,23 @@ export function CVEditorView() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                    {/* Undo / Redo placeholder */}
-                    <button className="p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                    {/* Undo / Redo (not yet implemented) */}
+                    <button
+                        type="button"
+                        disabled
+                        aria-label="Hoàn tác (chưa hỗ trợ)"
+                        title="Tính năng hoàn tác đang phát triển"
+                        className="p-2 rounded-lg text-gray-400 opacity-40 cursor-not-allowed"
+                    >
                         <Undo2 className="w-4 h-4" />
                     </button>
-                    <button className="p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+                    <button
+                        type="button"
+                        disabled
+                        aria-label="Làm lại (chưa hỗ trợ)"
+                        title="Tính năng làm lại đang phát triển"
+                        className="p-2 rounded-lg text-gray-400 opacity-40 cursor-not-allowed"
+                    >
                         <Redo2 className="w-4 h-4" />
                     </button>
 
@@ -403,7 +405,7 @@ export function CVEditorView() {
                                         onRestoreSection={handleRestoreSection}
                                     />
                                 </div>
-                                {!isExporting && <CVPageBreakOverlay />}
+                                {!isExporting && <CVPageBreakOverlay targetId="cv-editor-preview-content" />}
                             </CVDesignPreviewWrapper>
                         </div>
                     </div>

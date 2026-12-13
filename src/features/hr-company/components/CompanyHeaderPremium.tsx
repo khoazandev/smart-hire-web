@@ -2,6 +2,7 @@
 
 import { Button } from "@/shared/components/ui/button";
 import { getImageUrl } from "@/shared/lib/api-client";
+import { toSafeHttpUrl } from "@/shared/utils/sanitize";
 import { AnimatePresence,motion } from "framer-motion";
 import {
 Award,
@@ -43,6 +44,15 @@ export function CompanyHeaderPremium({ company, onUpdate, editable = true }: Com
         tagline: company.tagline || "",
     });
 
+    React.useEffect(() => {
+        if (!isQuickEdit) {
+            setEditData({
+                name: company.name,
+                tagline: company.tagline || "",
+            });
+        }
+    }, [company.name, company.tagline, isQuickEdit]);
+
     const handleQuickSave = () => {
         onUpdate?.({
             name: editData.name,
@@ -76,8 +86,9 @@ export function CompanyHeaderPremium({ company, onUpdate, editable = true }: Com
     };
 
     // Calculate stats from company data
-    const yearsActive = company.founded
-        ? new Date().getFullYear() - parseInt(company.founded)
+    const parsedFounded = company.founded ? parseInt(company.founded, 10) : NaN;
+    const yearsActive = Number.isFinite(parsedFounded) && parsedFounded > 1800
+        ? Math.max(0, new Date().getFullYear() - parsedFounded)
         : 5;
     const employeeCount =
         company.size === "ENTERPRISE"
@@ -366,18 +377,24 @@ export function CompanyHeaderPremium({ company, onUpdate, editable = true }: Com
                                     text={company.location || "Chưa cập nhật địa chỉ"}
                                     onClick={editable ? () => setShowInfoEditor(true) : undefined}
                                 />
-                                {company.website ? (
-                                    <a href={company.website} target="_blank" rel="noopener noreferrer">
-                                        <InfoPill icon={<Globe className="w-4 h-4" />} text="Website" clickable />
-                                    </a>
-                                ) : editable && (
-                                    <InfoPill
-                                        icon={<Globe className="w-4 h-4" />}
-                                        text="Thêm website"
-                                        onClick={() => setShowInfoEditor(true)}
-                                        isAdd
-                                    />
-                                )}
+                                {(() => {
+                                    const safeWebsite = toSafeHttpUrl(company.website);
+                                    if (safeWebsite) {
+                                        return (
+                                            <a href={safeWebsite} target="_blank" rel="noopener noreferrer">
+                                                <InfoPill icon={<Globe className="w-4 h-4" />} text="Website" clickable />
+                                            </a>
+                                        );
+                                    }
+                                    return editable ? (
+                                        <InfoPill
+                                            icon={<Globe className="w-4 h-4" />}
+                                            text="Thêm website"
+                                            onClick={() => setShowInfoEditor(true)}
+                                            isAdd
+                                        />
+                                    ) : null;
+                                })()}
                                 {company.email ? (
                                     <a href={`mailto:${company.email}`}>
                                         <InfoPill icon={<Mail className="w-4 h-4" />} text={company.email} clickable />

@@ -4,6 +4,8 @@ import { Job } from "@/features/jobs/types/job";
 import { profileApi } from "@/features/profile/api/profile-api";
 import { CvFileResponse } from "@/features/profile/types/profile-api-types";
 import { Button } from "@/shared/components/ui/button";
+import { getImageUrl } from "@/shared/lib/api-client";
+import { toSafeHttpUrl, withBasePath } from "@/shared/utils/sanitize";
 import { AnimatePresence,motion } from "framer-motion";
 import {
 AlertTriangle,
@@ -42,61 +44,84 @@ export function ApplyModal({ job, isOpen, onClose, onSuccess }: ApplyModalProps)
   const [cvFiles, setCvFiles] = useState<CvFileResponse[]>([]);
   const [isLoadingCvs, setIsLoadingCvs] = useState(false);
   const hasInitializedRef = useRef(false);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { applyToJob, hasApplied, withdrawApplication, submitError, clearSubmitError } = useApplicationStore();
 
   // Check for selected CV from URL params (returning from preview page)
   // Only run once when modal opens
   useEffect(() => {
-    if (isOpen && !hasInitializedRef.current) {
-      hasInitializedRef.current = true;
-
-      setIsLoadingCvs(true);
-      profileApi.getCvFiles()
-        .then(res => {
-          const files = res.data.data.sort((a,b) => (a.isPrimary === b.isPrimary ? 0 : a.isPrimary ? -1 : 1));
-          setCvFiles(files);
-          
-          if (typeof window !== "undefined") {
-            const urlParams = new URLSearchParams(window.location.search);
-            const cvFromUrl = urlParams.get("selectedCV");
-            if (cvFromUrl) {
-              setSelectedCV(cvFromUrl);
-              window.history.replaceState({}, "", `/jobs/${job.id}?openApply=true`);
-            } else {
-              const primaryCv = files.find(c => c.isPrimary);
-              if (primaryCv) setSelectedCV(primaryCv.id.toString());
-            }
-          }
-        })
-        .finally(() => setIsLoadingCvs(false));
-
-      // Check job status and application status
-      if (job.status === "closed") {
-        setModalState("job-closed");
-      } else if (hasApplied(job.id)) {
-        setModalState("already-applied");
-      } else {
-        setModalState("form");
-      }
+    if (!isOpen || hasInitializedRef.current) return;
+    hasInitializedRef.current = true;
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
     }
+
+    let cancelled = false;
+    setIsLoadingCvs(true);
+    profileApi.getCvFiles()
+      .then(res => {
+        if (cancelled) return;
+        const files = [...(res.data?.data ?? [])].sort((a, b) => (a.isPrimary === b.isPrimary ? 0 : a.isPrimary ? -1 : 1));
+        setCvFiles(files);
+
+        if (typeof window !== "undefined") {
+          const urlParams = new URLSearchParams(window.location.search);
+          const cvFromUrl = urlParams.get("selectedCV");
+          if (cvFromUrl) {
+            setSelectedCV(cvFromUrl);
+            window.history.replaceState({}, "", withBasePath(`/jobs/${encodeURIComponent(job.id)}?openApply=true`));
+          } else {
+            const primaryCv = files.find(c => c.isPrimary);
+            if (primaryCv) setSelectedCV(primaryCv.id.toString());
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCvFiles([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingCvs(false);
+      });
+
+    // Check job status and application status
+    if (job.status === "closed") {
+      setModalState("job-closed");
+    } else if (hasApplied(job.id)) {
+      setModalState("already-applied");
+    } else {
+      setModalState("form");
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, job.id, job.status, hasApplied]);
 
   // Reset state when modal closes
   useEffect(() => {
     if (!isOpen) {
       hasInitializedRef.current = false;
-      setTimeout(() => {
+      resetTimerRef.current = setTimeout(() => {
+        resetTimerRef.current = null;
         setSelectedCV("");
         setCoverLetter("");
         setModalState("form");
       }, 300);
     }
+    return () => {
+      if (resetTimerRef.current) {
+        clearTimeout(resetTimerRef.current);
+        resetTimerRef.current = null;
+      }
+    };
   }, [isOpen]);
 
   // Format date
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return "";
     return date.toLocaleDateString("vi-VN", {
       day: "numeric",
       month: "short",
@@ -108,24 +133,34 @@ export function ApplyModal({ job, isOpen, onClose, onSuccess }: ApplyModalProps)
   const handleViewCV = (cv: CvFileResponse) => {
     if (cv.source === 'BUILDER') {
       onClose();
-      router.push(`/cv-preview?id=${cv.id}&returnTo=apply&jobId=${job.id}`);
+      const params = new URLSearchParams({
+        id: String(cv.id),
+        returnTo: "apply",
+        jobId: String(job.id),
+      });
+      router.push(`/cv-preview?${params.toString()}`);
     } else if (cv.downloadUrl) {
-      window.open(cv.downloadUrl, '_blank');
+      const safeUrl = toSafeHttpUrl(cv.downloadUrl) ?? getImageUrl(cv.downloadUrl);
+      if (safeUrl) {
+        window.open(safeUrl, "_blank", "noopener,noreferrer");
+      }
     }
   };
 
   // Handle submit
   const handleSubmit = async () => {
     if (!selectedCV) return;
+    const parsedId = parseInt(selectedCV, 10);
+    const parsedJobId = Number(job.id);
+    if (!Number.isInteger(parsedId) || parsedId <= 0 || !Number.isInteger(parsedJobId) || parsedJobId <= 0) {
+      return;
+    }
     setModalState("submitting");
     clearSubmitError();
 
     try {
-      const parsedId = parseInt(selectedCV, 10);
-      if (!parsedId) throw new Error("Invalid CV ID");
-
       await applyToJob({
-        jobId: Number(job.id),
+        jobId: parsedJobId,
         cvFileId: parsedId,
       });
       setModalState("success");
@@ -173,7 +208,9 @@ export function ApplyModal({ job, isOpen, onClose, onSuccess }: ApplyModalProps)
                 onClose={onClose}
                 onWithdraw={async () => {
                   await withdrawApplication(job.id);
-                  setModalState("form");
+                  if (!useApplicationStore.getState().withdrawError) {
+                    setModalState("form");
+                  }
                 }}
               />
             )}

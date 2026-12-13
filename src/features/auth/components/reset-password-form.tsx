@@ -5,7 +5,7 @@ import { AnimatePresence,motion } from "framer-motion";
 import { ArrowLeft,CheckCircle2,Lock,RefreshCw,ShieldCheck,XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect,useState } from "react";
+import { useEffect,useRef,useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/shared/components/ui/button";
@@ -31,21 +31,38 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     
     const router = useRouter();
     const toastHelpers = useToastHelpers();
+    const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
+        // Scrub reset token from URL/history immediately
+        if (typeof window !== "undefined" && window.location.search) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        return () => {
+            if (redirectTimerRef.current) {
+                clearTimeout(redirectTimerRef.current);
+            }
+        };
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
         // Pre-validate token on mount
         const verifyToken = async () => {
             try {
                 await authApi.verifyResetToken(token);
-                setIsValidToken(true);
+                if (!cancelled) setIsValidToken(true);
             } catch (error) {
-                const message = isApiError(error)
-                    ? error.message
-                    : "Đã có lỗi xảy ra khi kiểm tra liên kết của bạn.";
-                setVerifyError(message);
-                setIsValidToken(false);
+                if (!cancelled) {
+                    const message = isApiError(error)
+                        ? error.message
+                        : "Đã có lỗi xảy ra khi kiểm tra liên kết của bạn.";
+                    setVerifyError(message);
+                    setIsValidToken(false);
+                }
             } finally {
-                setIsVerifying(false);
+                if (!cancelled) setIsVerifying(false);
             }
         };
 
@@ -55,22 +72,30 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             setVerifyError("Thiếu mã xác thực trong đường dẫn.");
             setIsVerifying(false);
         }
+
+        return () => {
+            cancelled = true;
+        };
     }, [token]);
 
     const {
         register,
         handleSubmit,
+        watch,
         formState: { errors },
     } = useForm<ResetPasswordSchema>({
         resolver: zodResolver(resetPasswordSchema),
     });
+
+    const passwordValue = watch("password");
+    const confirmPasswordValue = watch("confirmPassword");
 
     const onSubmit = async (data: ResetPasswordSchema) => {
         setIsLoading(true);
         try {
             await authApi.resetPassword(token, data.password);
             setIsSuccess(true);
-            setTimeout(() => {
+            redirectTimerRef.current = setTimeout(() => {
                 router.push("/login");
             }, 3000);
         } catch (error) {
@@ -141,14 +166,12 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                             </p>
                         </div>
                         <div className="w-full pt-4">
-                            <Link href="/forgot-password" passHref className="w-full">
-                                <Button
-                                    variant="outline"
-                                    className="w-full h-12 rounded-xl text-base font-medium border-[rgba(145,158,171,0.2)] hover:bg-[#F4F6F8] dark:hover:bg-[rgba(145,158,171,0.08)]"
-                                >
-                                    <ArrowLeft className="w-4 h-4 mr-2" />
-                                    Yêu cầu liên kết mới
-                                </Button>
+                            <Link
+                                href="/forgot-password"
+                                className="inline-flex items-center justify-center w-full h-12 rounded-xl text-base font-medium border border-[rgba(145,158,171,0.2)] text-[#1C252E] dark:text-white hover:bg-[#F4F6F8] dark:hover:bg-[rgba(145,158,171,0.08)] transition-colors"
+                            >
+                                <ArrowLeft className="w-4 h-4 mr-2" />
+                                Yêu cầu liên kết mới
                             </Link>
                         </div>
                     </motion.div>
@@ -198,7 +221,10 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                                     className={inputClasses}
                                     startIcon={<Lock className="text-[#919EAB] w-4 h-4" />}
                                     endIcon={
-                                        !errors.confirmPassword && !errors.password && (
+                                        Boolean(confirmPasswordValue) &&
+                                        passwordValue === confirmPasswordValue &&
+                                        !errors.confirmPassword &&
+                                        !errors.password && (
                                             <CheckCircle2 className="text-[#22C55E] h-4 w-4" />
                                         )
                                     }

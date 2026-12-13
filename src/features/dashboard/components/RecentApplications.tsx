@@ -3,6 +3,7 @@
 import { formatDistanceToNow,parseISO } from "date-fns";
 import { vi } from "date-fns/locale";
 import { Briefcase,Building2,CheckCircle2,Clock,type LucideIcon,XCircle } from "lucide-react";
+import Link from "next/link";
 import type { RecentApplicationItem } from "../api/candidate-dashboard-api";
 
 interface RecentApplicationsProps {
@@ -16,11 +17,23 @@ const STAGE_MAP: Record<string, { label: string; icon: LucideIcon; color: string
         color: "text-amber-500",
         bg: "bg-amber-500/10",
     },
+    SCREENING: {
+        label: "Đang xét duyệt",
+        icon: Clock,
+        color: "text-purple-500",
+        bg: "bg-purple-500/10",
+    },
     INTERVIEW: {
         label: "Phỏng vấn",
         icon: Briefcase,
         color: "text-blue-500",
         bg: "bg-blue-500/10",
+    },
+    OFFER: {
+        label: "Đề nghị",
+        icon: CheckCircle2,
+        color: "text-emerald-500",
+        bg: "bg-emerald-500/10",
     },
     HIRED: {
         label: "Tuyển dụng",
@@ -55,9 +68,9 @@ export function RecentApplications({ applications = [] }: RecentApplicationsProp
                         Tiến trình các công việc đã nộp
                     </p>
                 </div>
-                <button className="text-sm font-semibold text-[#22C55E] hover:text-[#16A34A] transition-colors">
+                <Link href="/applications" className="text-sm font-semibold text-[#22C55E] hover:text-[#16A34A] transition-colors">
                     Xem tất cả
-                </button>
+                </Link>
             </div>
 
             <div className="flex-1 space-y-4">

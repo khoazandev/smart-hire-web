@@ -1,6 +1,7 @@
 "use client";
 
 import { useToast } from "@/shared/components/ui/toast";
+import { getErrorMessage } from "@/shared/lib/api-error";
 import { motion } from "framer-motion";
 import {
 ChevronRight,
@@ -54,11 +55,17 @@ export function CompanyProfileViewPremium() {
     }, [fetchMyCompany]);
 
     const handleUpdate = async (updates: Partial<Company>) => {
+        const previousCompany = useCompanyStore.getState().company;
         Object.entries(updates).forEach(([key, value]) => {
             updateField(key as keyof Company, value);
         });
-        await saveCompany(updates);
-        addToast("Đã cập nhật thông tin!", "success", 2000);
+        try {
+            await saveCompany(updates);
+            addToast("Đã cập nhật thông tin!", "success", 2000);
+        } catch (err) {
+            useCompanyStore.getState().setCompany(previousCompany);
+            addToast(getErrorMessage(err, "Không thể cập nhật thông tin công ty!"), "error", 3000);
+        }
     };
 
     const containerVariants = {

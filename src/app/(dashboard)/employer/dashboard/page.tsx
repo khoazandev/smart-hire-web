@@ -7,7 +7,6 @@ type StageFunnelItem,
 type WeeklyTrendItem
 } from "@/features/employer/api/dashboard-api";
 import FunnelByStage,{
-defaultFunnelStages,
 type FunnelStage,
 } from "@/features/employer/components/funnel-by-stage";
 import PassRateTable from "@/features/employer/components/pass-rate-table";
@@ -80,24 +79,28 @@ interface StatCard {
 
 /** Build stat cards from live API data */
 function buildStatCards(data: HrDashboardOverview): StatCard[] {
+    const totalApps = Number.isFinite(data.totalApplications) ? data.totalApplications : 0;
+    const totalJobs = Number.isFinite(data.totalJobs) ? data.totalJobs : 0;
+    const openJobs = Number.isFinite(data.openJobs) ? data.openJobs : 0;
+    const hireRate = Number.isFinite(data.hireRate) ? data.hireRate : 0;
     return [
         {
             label: "Tổng ứng viên",
-            value: data.totalApplications.toLocaleString("vi-VN"),
+            value: totalApps.toLocaleString("vi-VN"),
             icon: Users,
             gradient: "from-[#22c55e] to-[#10b981]",
             shadowColor: "shadow-green-500/20",
         },
         {
             label: "Tổng tin tuyển dụng",
-            value: data.totalJobs.toLocaleString("vi-VN"),
+            value: totalJobs.toLocaleString("vi-VN"),
             icon: Briefcase,
             gradient: "from-violet-500 to-purple-600",
             shadowColor: "shadow-violet-500/25",
         },
         {
             label: "Đang tuyển",
-            value: data.openJobs.toLocaleString("vi-VN"),
+            value: openJobs.toLocaleString("vi-VN"),
             icon: FileSearch,
             gradient: "from-emerald-500 to-green-600",
             shadowColor: "shadow-emerald-500/25",
@@ -106,7 +109,7 @@ function buildStatCards(data: HrDashboardOverview): StatCard[] {
         },
         {
             label: "Tỷ lệ tuyển dụng",
-            value: `${data.hireRate.toFixed(1)}%`,
+            value: `${hireRate.toFixed(1)}%`,
             icon: UserCheck,
             gradient: "from-amber-500 to-orange-600",
             shadowColor: "shadow-amber-500/25",
@@ -117,14 +120,18 @@ function buildStatCards(data: HrDashboardOverview): StatCard[] {
 // ─── Stage visual config (maps backend stage names to icons/colors) ─
 const STAGE_VISUAL: Record<string, { icon: typeof Users; color: string; bg: string; barColor: string }> = {
     APPLIED: { icon: Users, color: "text-[#22c55e]", bg: "bg-[#22c55e]/10 dark:bg-[#22c55e]/20", barColor: "bg-[#22c55e]" },
+    SCREENING: { icon: FileSearch, color: "text-violet-600", bg: "bg-violet-50 dark:bg-violet-900/20", barColor: "bg-violet-500" },
     INTERVIEW: { icon: FileSearch, color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-900/20", barColor: "bg-amber-500" },
+    OFFER: { icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50 dark:bg-emerald-900/20", barColor: "bg-emerald-500" },
     HIRED: { icon: UserCheck, color: "text-rose-600", bg: "bg-rose-50 dark:bg-rose-900/20", barColor: "bg-rose-500" },
     REJECTED: { icon: XCircle, color: "text-red-600", bg: "bg-red-50 dark:bg-red-900/20", barColor: "bg-red-500" },
 };
 
 const STAGE_LABELS: Record<string, string> = {
     APPLIED: "Ứng tuyển",
+    SCREENING: "Sàng lọc",
     INTERVIEW: "Phỏng vấn",
+    OFFER: "Đề nghị",
     HIRED: "Tuyển dụng",
     REJECTED: "Từ chối",
 };
@@ -267,7 +274,7 @@ export default function HRDashboardPage() {
     const statCards = overview ? buildStatCards(overview) : [];
     const funnelStages = overview?.stageFunnel?.length
         ? mapStageFunnelToUI(overview.stageFunnel)
-        : defaultFunnelStages;
+        : [];
 
     return (
         <section className="relative z-10 pt-8 pb-16 md:pt-10">

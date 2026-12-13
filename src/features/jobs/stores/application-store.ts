@@ -87,11 +87,11 @@ export const useApplicationStore = create<ApplicationState>()(
         try {
           const response = await applicationApi.list(0, 50);
           
-          const newAppliedJobIds = new Set(get().appliedJobIds);
-          const newApplicationDates = { ...get().applicationDates };
-          const newApplicationIdMap = { ...get().applicationIdMap };
+          const newAppliedJobIds = new Set<string>();
+          const newApplicationDates: Record<string, string> = {};
+          const newApplicationIdMap: Record<string, number> = {};
 
-          response.data.content.forEach((app) => {
+          (response.data?.content ?? []).forEach((app) => {
             const jobIdStr = String(app.jobId);
             newAppliedJobIds.add(jobIdStr);
             newApplicationDates[jobIdStr] = app.appliedAt || new Date().toISOString();
@@ -99,7 +99,7 @@ export const useApplicationStore = create<ApplicationState>()(
           });
 
           set({
-            serverApplications: response.data.content,
+            serverApplications: response.data?.content ?? [],
             appliedJobIds: Array.from(newAppliedJobIds),
             applicationDates: newApplicationDates,
             applicationIdMap: newApplicationIdMap,

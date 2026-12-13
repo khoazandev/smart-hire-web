@@ -12,6 +12,7 @@ Loader2,
 Search
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 
 const ActivityChart = dynamic(
     () => import("@/features/dashboard/components/ActivityChart").then(mod => mod.ActivityChart),
@@ -19,7 +20,7 @@ const ActivityChart = dynamic(
 );
 
 export default function DashboardPage() {
-    const { data, isLoading, error } = useCandidateDashboard();
+    const { data, isLoading, error, refetch } = useCandidateDashboard();
 
     if (isLoading) {
         return (
@@ -32,8 +33,15 @@ export default function DashboardPage() {
 
     if (error || !data) {
         return (
-            <div className="w-full p-6 text-center text-red-500 bg-red-50 dark:bg-red-500/10 rounded-2xl">
+            <div className="w-full p-6 text-center text-red-500 bg-red-50 dark:bg-red-500/10 rounded-2xl space-y-3">
                 <p>{error || "Không thể tải dữ liệu dashboard"}</p>
+                <button
+                    type="button"
+                    onClick={() => refetch()}
+                    className="inline-flex items-center px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition-colors"
+                >
+                    Thử lại
+                </button>
             </div>
         );
     }
@@ -108,12 +116,12 @@ export default function DashboardPage() {
                             Hoàn thiện hồ sơ 100% để SmartHire AI gợi ý công việc chính xác hơn và tăng cơ hội được tuyển dụng lên đến <span className="text-[#22C55E] font-bold">3×</span>.
                         </p>
                     </div>
-                    <a
+                    <Link
                         href="/profile"
                         className="shrink-0 inline-flex items-center gap-2 bg-white dark:bg-[#1C252E] border border-[rgba(145,158,171,0.32)] dark:border-white/10 text-[#1C252E] dark:text-white hover:text-[#22c55e] hover:border-[#22c55e] dark:hover:text-[#22c55e] dark:hover:border-[#22c55e] text-sm font-semibold px-5 py-2.5 rounded-xl transition-all shadow-sm"
                     >
                         Cập nhật
-                    </a>
+                    </Link>
                 </div>
             </div>
         </div>

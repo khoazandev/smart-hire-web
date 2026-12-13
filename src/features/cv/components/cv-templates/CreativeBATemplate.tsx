@@ -1,12 +1,13 @@
 "use client";
 
+import { toSafeHttpUrl } from '@/shared/utils/sanitize';
 import { Award,Calendar,Globe,Languages,Mail,MapPin,Phone } from 'lucide-react';
 import { useEditableCV } from '../../hooks/useEditableCV';
 import { CVSection,useSectionLayout } from '../../hooks/useSectionLayout';
 import { formatDateRange } from '../../utils/format-date';
 import { CVSectionWrapper } from '../CVSectionWrapper';
 import { CVItemWrapper } from '../inline-edit/CVItemWrapper';
-import type { TemplateProps } from './template-props';
+import { skillLevelToPercent, type TemplateProps } from './template-props';
 
 export function CreativeBATemplate({ data, editable, onDataChange, sectionOrder, hiddenSections, showSectionToolbar, onSectionAction }: TemplateProps) {
     const { personalInfo, summary, experience, education, skills, projects, languages, certifications, awards } = data;
@@ -24,7 +25,7 @@ export function CreativeBATemplate({ data, editable, onDataChange, sectionOrder,
         { key: 'skills', visible: isVisible('skills') && skills.length > 0 },
         { key: 'languages', visible: isVisible('languages') && !!languages && languages.length > 0 },
         { key: 'awards', visible: isVisible('awards') && !!awards && awards.length > 0 },
-        { key: 'projects', visible: isVisible('projects') && (!awards || awards.length === 0) && projects.length > 0 },
+        { key: 'projects', visible: isVisible('projects') && projects.length > 0 },
     ];
 
     const sortedMain = mainSections.filter(s => s.visible).sort((a, b) => sectionIndex(a.key) - sectionIndex(b.key));
@@ -155,7 +156,7 @@ export function CreativeBATemplate({ data, editable, onDataChange, sectionOrder,
                                     <div className="w-full bg-gray-600 h-2.5 rounded-full overflow-hidden">
                                         <div
                                             className="h-full bg-[#e9bc2e]"
-                                            style={{ width: `${skill.level}%` }}
+                                            style={{ width: `${skillLevelToPercent(skill.level)}%` }}
                                         />
                                     </div>
                                 </div>
@@ -213,14 +214,14 @@ export function CreativeBATemplate({ data, editable, onDataChange, sectionOrder,
                     <section>
                         <h3 className="text-[#e9bc2e] font-bold uppercase border-b border-gray-500 pb-2 mb-6 flex items-center gap-2">
                             <Award className="w-5 h-5" />
-                            Danh hiệu & Giải thưởng
+                            Dự án
                         </h3>
                         <div className="space-y-4 text-sm">
                             {projects.map((proj, projIdx) => (
                                 <CVItemWrapper key={proj.id} onRemove={() => e.arrayHelpers.removeProject(projIdx)} editable={editable}>
                                 <div>
-                                    <div className="font-bold text-white mb-1">{proj.description.split('-')[0]}</div>
-                                    <div className="text-gray-400 text-xs">{proj.name}</div>
+                                    <div className="font-bold text-white mb-1">{e.projectField(projIdx, 'name')}</div>
+                                    <div className="text-gray-400 text-xs">{e.projectField(projIdx, 'description', undefined, { multiline: true })}</div>
                                 </div>
                                 </CVItemWrapper>
                             ))}
@@ -271,14 +272,21 @@ export function CreativeBATemplate({ data, editable, onDataChange, sectionOrder,
                             <span>{e.personalField('location')}</span>
                         </div>
                     )}
-                    {personalInfo.socials?.map(social => (
-                        <div key={social.id} className="flex items-center gap-3">
-                            <Globe className="w-4 h-4 text-[#e9bc2e]" />
-                            <a href={`https://${social.url}`} target="_blank" rel="noopener noreferrer" className="hover:underline truncate text-gray-300 hover:text-[#e9bc2e] transition-colors">
-                                {social.url}
-                            </a>
-                        </div>
-                    ))}
+                    {personalInfo.socials?.map(social => {
+                        const safeSocialUrl = toSafeHttpUrl(social.url);
+                        return (
+                            <div key={social.id} className="flex items-center gap-3">
+                                <Globe className="w-4 h-4 text-[#e9bc2e]" />
+                                {safeSocialUrl ? (
+                                    <a href={safeSocialUrl} target="_blank" rel="noopener noreferrer" className="hover:underline truncate text-gray-300 hover:text-[#e9bc2e] transition-colors">
+                                        {social.url}
+                                    </a>
+                                ) : (
+                                    <span className="truncate text-gray-300">{social.url}</span>
+                                )}
+                            </div>
+                        );
+                    })}
                     {personalInfo.additionalInfo?.map((info, i) => (
                         <div key={i} className="flex items-center gap-3">
                             <Calendar className="w-4 h-4 text-[#e9bc2e]" />

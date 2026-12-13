@@ -7,6 +7,7 @@
  * ═══════════════════════════════════════════════════════════
  */
 
+import { tokenStorage } from "@/features/auth/lib/token-storage";
 import { Client } from "@stomp/stompjs";
 import SockJS from "sockjs-client";
 
@@ -38,6 +39,18 @@ export function createStompClient(accessToken: string): Client {
       Authorization: `Bearer ${accessToken}`,
     },
 
+    // Refresh Authorization header from tokenStorage before every reconnect
+    beforeConnect: () => {
+      const latestToken = tokenStorage.getAccessToken();
+      if (latestToken) {
+        client.connectHeaders = {
+          Authorization: `Bearer ${latestToken}`,
+        };
+      } else {
+        client.connectHeaders = {};
+      }
+    },
+
     // Auto-reconnect after 5 seconds
     reconnectDelay: 5_000,
 
@@ -45,10 +58,11 @@ export function createStompClient(accessToken: string): Client {
     heartbeatIncoming: 10_000,
     heartbeatOutgoing: 10_000,
 
-    // Debug logging in development only
+    // Debug logging in development only (redacts Authorization tokens)
     debug: (msg) => {
       if (process.env.NODE_ENV === "development") {
-        console.debug("[STOMP]", msg);
+        const redacted = msg.replace(/(Authorization:\s*Bearer\s+)[^\s\r\n]+/gi, "$1[REDACTED]");
+        console.debug("[STOMP]", redacted);
       }
     },
   });

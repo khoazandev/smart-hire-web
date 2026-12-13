@@ -57,7 +57,8 @@ export function JobFilter({
               />
             </div>
             <button
-              onClick={resetFilters}
+              type="button"
+              onClick={() => setSearchQuery(searchQuery.trim())}
               className="h-12 px-6 rounded-xl bg-[#1C252E] dark:bg-white text-white dark:text-[#1C252E] text-[14px] font-bold hover:bg-[#1C252E]/90 dark:hover:bg-white/90 active:scale-[0.97] transition-all duration-200"
             >
               Tìm Kiếm

@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 function InterviewHistoryItem({ interview }: { readonly interview: { id: number; roomName: string; scheduledAt: string; status: string; durationMinutes: number; meetingUrl?: string | null; } }) {
     const router = useRouter();
     const date = new Date(interview.scheduledAt);
+    const formattedDate = Number.isNaN(date.getTime()) ? "Chưa xác định" : date.toLocaleDateString("vi-VN");
     const statusColors: Record<string, string> = {
         SCHEDULED: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
         IN_PROGRESS: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
@@ -34,7 +35,7 @@ function InterviewHistoryItem({ interview }: { readonly interview: { id: number;
                 <div className="flex items-center gap-3 mt-1 text-sm text-[#919EAB]">
                     <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5" />
-                        {date.toLocaleDateString("vi-VN")}
+                        {formattedDate}
                     </span>
                     <span className="flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" />
@@ -61,7 +62,7 @@ function InterviewHistoryItem({ interview }: { readonly interview: { id: number;
 }
 
 export default function InterviewPage() {
-    const { data: interviews, isLoading } = useMyInterviews();
+    const { data: interviews, isLoading, error, refetch } = useMyInterviews();
 
     return (
         <section className="relative z-10 flex flex-col items-center justify-center min-h-[70vh] px-4 text-center">
@@ -101,6 +102,16 @@ export default function InterviewPage() {
                         <ArrowRight className="w-5 h-5" />
                     </Link>
                 </div>
+
+                {/* Error State */}
+                {!isLoading && error && (
+                    <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-left text-sm text-rose-700 dark:text-rose-300">
+                        <span>{error}</span>
+                        <Button type="button" size="sm" variant="outline" onClick={() => refetch()}>
+                            Thử lại
+                        </Button>
+                    </div>
+                )}
 
                 {/* Interview History */}
                 {!isLoading && interviews && interviews.length > 0 && (

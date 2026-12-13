@@ -114,7 +114,13 @@ export default function CandidateOnboardingListPage() {
                                       <span>{app.companyName}</span>
                                       <span className="hidden md:inline">•</span>
                                       <Clock className="w-4 h-4" />
-                                      <span>Cập nhật {new Date(app.updatedAt || app.appliedAt).toLocaleDateString('vi-VN')}</span>
+                                      <span>
+                                         Cập nhật{" "}
+                                         {(() => {
+                                            const d = new Date(app.updatedAt || app.appliedAt);
+                                            return Number.isNaN(d.getTime()) ? "Gần đây" : d.toLocaleDateString("vi-VN");
+                                         })()}
+                                      </span>
                                    </div>
                                 </div>
 

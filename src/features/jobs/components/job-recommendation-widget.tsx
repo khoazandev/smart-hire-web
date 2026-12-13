@@ -36,7 +36,7 @@ export function JobRecommendationWidget({ profile }: JobRecommendationWidgetProp
           <p className="text-slate-500 dark:text-slate-400 mb-4">
             Hoàn thiện hồ sơ của bạn để nhận được gợi ý việc làm phù hợp!
           </p>
-          <Link href="/profile/edit">
+          <Link href="/profile">
             <Button variant="outline" className="rounded-full">
               Cập nhật hồ sơ
             </Button>

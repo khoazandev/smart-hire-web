@@ -9,7 +9,7 @@ interface CircularScoreProps {
 }
 
 export function CircularScore({ score, max, size = 120 }: CircularScoreProps) {
-    const percentage = (score / max) * 100;
+    const percentage = max > 0 ? Math.min(100, Math.max(0, (score / max) * 100)) : 0;
     const radius = (size - 12) / 2;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (percentage / 100) * circumference;

@@ -12,13 +12,14 @@ import { loginSchema,type LoginSchema } from "@/features/auth/schemas/login-sche
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { useToastHelpers } from "@/shared/components/ui/toast";
+import { getSafeRedirectPath } from "@/shared/utils/sanitize";
 
 function AdminLoginForm() {
     const [isLoading, setIsLoading] = useState(false);
     const router = useRouter();
     const searchParams = useSearchParams();
     const toast = useToastHelpers();
-    const { login } = useAuth();
+    const { login, logout } = useAuth();
 
     const {
         register,
@@ -27,19 +28,27 @@ function AdminLoginForm() {
     } = useForm<LoginSchema>({
         resolver: zodResolver(loginSchema),
         defaultValues: {
-            email: "admin@smarthire.ai",
-            password: "password",
+            email: "",
+            password: "",
         },
     });
 
     const onSubmit = async (data: LoginSchema) => {
         setIsLoading(true);
         try {
-            await login(data.email, data.password);
+            const sessionUser = await login(data.email, data.password);
+            if (sessionUser.role !== "admin") {
+                logout();
+                toast.error("Không có quyền truy cập", "Tài khoản này không có quyền quản trị viên.");
+                return;
+            }
             toast.success("Xin chào, Admin!", "Đăng nhập quản trị thành công.");
 
-            const callbackUrl = searchParams.get("callbackUrl");
-            router.push(callbackUrl || "/admin/dashboard");
+            const targetUrl = getSafeRedirectPath(
+                searchParams.get("next") ?? searchParams.get("callbackUrl") ?? searchParams.get("redirect"),
+                "/admin/dashboard"
+            );
+            router.push(targetUrl);
         } catch (err) {
             toast.error("Đăng nhập thất bại", err instanceof Error ? err.message : String(err));
         } finally {
@@ -99,7 +108,7 @@ function AdminLoginForm() {
                             <Input
                                 label="Email quản trị"
                                 type="email"
-                                placeholder="admin@smarthire.ai"
+                                placeholder="admin@congty.com"
                                 error={errors.email?.message}
                                 {...register("email")}
                                 className={inputClasses}

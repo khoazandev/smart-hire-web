@@ -1,5 +1,7 @@
 "use client";
 
+import { useToastHelpers } from "@/shared/components/ui/toast";
+import { getErrorMessage, isApiError } from "@/shared/lib/api-error";
 import { AnimatePresence,motion } from "framer-motion";
 import {
 ArrowRight,
@@ -395,6 +397,8 @@ function BuilderOnlyEmptyState() {
    ═══════════════════════════════════════════════════════════════ */
 export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
   const router = useRouter();
+  const toast = useToastHelpers();
+  const saveSuccessTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [review, setReview] = useState<AiCvReviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -419,12 +423,25 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const hasChanges = appliedFixes.size > 0;
 
+  // Clean up save banner timer on unmount
+  useEffect(() => {
+    return () => {
+      if (saveSuccessTimerRef.current) clearTimeout(saveSuccessTimerRef.current);
+    };
+  }, []);
+
   // Fetch CV builder data from API by cvFileId
   useEffect(() => {
+    if (!Number.isInteger(cvFileId) || cvFileId <= 0) {
+      setCvDataLoading(false);
+      return;
+    }
+    let cancelled = false;
     const fetchCvData = async () => {
       try {
         setCvDataLoading(true);
         const res = await cvApi.getCvBuilderByCvFileId(cvFileId);
+        if (cancelled) return;
         const data = res.data;
         if (data) {
           const parsed = data.sectionsData as CVData;
@@ -433,16 +450,26 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
           setTemplateId(data.templateId);
         }
       } catch (err) {
-        console.warn("Could not load CV builder data for cvFileId:", cvFileId, err);
+        if (!cancelled) {
+          console.warn("Could not load CV builder data for cvFileId:", cvFileId, err);
+        }
       } finally {
-        setCvDataLoading(false);
+        if (!cancelled) setCvDataLoading(false);
       }
     };
-    if (cvFileId) fetchCvData();
+    fetchCvData();
+    return () => {
+      cancelled = true;
+    };
   }, [cvFileId]);
 
   // Fetch AI review — robust flow: GET → 404? POST trigger → poll GET
   useEffect(() => {
+    if (!Number.isInteger(cvFileId) || cvFileId <= 0) {
+      setError("ID CV không hợp lệ.");
+      setIsLoading(false);
+      return;
+    }
     let cancelled = false;
     let pollTimer: ReturnType<typeof setTimeout>;
 
@@ -491,6 +518,13 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
           return;
         }
       } catch (triggerErr) {
+        if (cancelled) return;
+        // Stop immediately on non-retryable client errors (e.g. 400/401/403/404)
+        if (isApiError(triggerErr) && triggerErr.status >= 400 && triggerErr.status < 500 && triggerErr.status !== 408 && triggerErr.status !== 429) {
+          setError(getErrorMessage(triggerErr, "Không thể phân tích CV này."));
+          setIsLoading(false);
+          return;
+        }
         console.warn("POST trigger failed/timed out, falling back to polling", triggerErr);
       }
 
@@ -508,7 +542,7 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
       }
     };
 
-    if (cvFileId) fetchReview();
+    fetchReview();
 
     return () => {
       cancelled = true;
@@ -517,13 +551,21 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
   }, [cvFileId]);
 
   // ═══ FOCUS & HIGHLIGHT on CV ═══
+  const clearHighlightStyles = useCallback((el: HTMLElement) => {
+    el.style.outline = "";
+    el.style.outlineOffset = "";
+    el.style.borderRadius = "";
+    el.style.backgroundColor = "";
+    el.style.zIndex = "";
+    el.removeAttribute("data-ai-hl");
+  }, []);
+
   const scrollAndHighlight = useCallback((text: string) => {
     setFocusedText(text);
     if (!cvPreviewRef.current || !cvScrollRef.current) return;
 
     cvPreviewRef.current.querySelectorAll("[data-ai-hl]").forEach(el => {
-      (el as HTMLElement).style.cssText = "";
-      el.removeAttribute("data-ai-hl");
+      clearHighlightStyles(el as HTMLElement);
     });
 
     const normalizedSearch = text.toLowerCase().trim().substring(0, 60);
@@ -536,15 +578,11 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
         if (parent.closest("[data-ai-hl]")) continue;
 
         parent.setAttribute("data-ai-hl", "true");
-        parent.style.cssText = `
-          position: relative;
-          outline: 2px solid rgba(99,102,241,0.6);
-          outline-offset: 2px;
-          border-radius: 4px;
-          background: rgba(99,102,241,0.05);
-          transition: all 0.3s ease;
-          z-index: 20;
-        `;
+        parent.style.outline = "2px solid rgba(99,102,241,0.6)";
+        parent.style.outlineOffset = "2px";
+        parent.style.borderRadius = "4px";
+        parent.style.backgroundColor = "rgba(99,102,241,0.08)";
+        parent.style.zIndex = "20";
 
         const scrollContainer = cvScrollRef.current!;
         const elTop = parent.getBoundingClientRect().top;
@@ -555,17 +593,16 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
         break;
       }
     }
-  }, []);
+  }, [clearHighlightStyles]);
 
   const clearHighlight = useCallback(() => {
     setFocusedText(null);
     setActiveIssueIdx(null);
     if (!cvPreviewRef.current) return;
     cvPreviewRef.current.querySelectorAll("[data-ai-hl]").forEach(el => {
-      (el as HTMLElement).style.cssText = "";
-      el.removeAttribute("data-ai-hl");
+      clearHighlightStyles(el as HTMLElement);
     });
-  }, []);
+  }, [clearHighlightStyles]);
 
   // Parse data
   const sections = useMemo(() => parseJsonSafe<ReviewSection[]>(review?.sectionScores, []), [review?.sectionScores]);
@@ -643,10 +680,12 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
     const didReplace = fuzzyReplaceInObj(updated, originalText, suggestedText);
     if (didReplace) {
       setCvData(updated);
+      setAppliedFixes(prev => new Set([...prev, originalText]));
+    } else {
+      toast.warning("Không tìm thấy đoạn văn bản khớp trong CV để tự động thay thế.");
     }
-    setAppliedFixes(prev => new Set([...prev, originalText]));
     clearHighlight();
-  }, [cvData, clearHighlight, fuzzyReplaceInObj]);
+  }, [cvData, clearHighlight, fuzzyReplaceInObj, toast]);
 
   // ═══ OPTIMIZE FULL CV ═══
   const handleOptimize = useCallback(async () => {
@@ -691,10 +730,11 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
       }
     } catch (err) {
       console.error("Optimize failed:", err);
+      toast.error("Tối ưu CV thất bại", getErrorMessage(err, "Vui lòng thử lại sau."));
     } finally {
       setIsOptimizing(false);
     }
-  }, [isOptimizing, cvFileId, cvData, appliedFixes, fuzzyReplaceInObj]);
+  }, [isOptimizing, cvFileId, cvData, appliedFixes, fuzzyReplaceInObj, toast]);
 
   // ═══ SAVE ═══
   const handleSave = useCallback(async () => {
@@ -708,13 +748,15 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
       });
       setOriginalCvData(JSON.parse(JSON.stringify(cvData)));
       setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
+      if (saveSuccessTimerRef.current) clearTimeout(saveSuccessTimerRef.current);
+      saveSuccessTimerRef.current = setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
       console.error("Save failed:", err);
+      toast.error("Lưu CV thất bại", getErrorMessage(err, "Vui lòng thử lại sau."));
     } finally {
       setIsSaving(false);
     }
-  }, [cvFileId, cvData, templateId, isSaving]);
+  }, [cvFileId, cvData, templateId, isSaving, toast]);
 
   // ═══ EXPORT PDF ═══
   const handleExport = useCallback(async () => {
@@ -732,13 +774,14 @@ export function CVAnalysisBoard({ cvFileId }: CVAnalysisBoardProps) {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (err) {
       console.error("Export failed:", err);
+      toast.error("Xuất PDF thất bại", getErrorMessage(err, "Vui lòng thử lại sau."));
     } finally {
       setIsExporting(false);
     }
-  }, [cvData, templateId, isExporting]);
+  }, [cvData, templateId, isExporting, toast]);
 
   // ═══ LOADING STATE ═══
   if (isLoading) {

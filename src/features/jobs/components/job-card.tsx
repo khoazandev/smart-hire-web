@@ -32,6 +32,7 @@ export function JobCard({ job, isSaved = false, onSave, onApply, index = 0 }: Jo
 
   const getRelativeTime = (dateString: string) => {
     const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return "Mới đăng";
     const now = new Date();
     const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
     if (diffInHours < 1) return "Vừa xong";
@@ -125,6 +126,8 @@ export function JobCard({ job, isSaved = false, onSave, onApply, index = 0 }: Jo
           {/* Footer */}
           <div className="flex items-center justify-between gap-3 pt-4 mt-2 border-t border-[rgba(145,158,171,0.12)] dark:border-white/[0.06]">
             <button
+              type="button"
+              aria-label={isSaved ? "Bỏ lưu công việc" : "Lưu công việc"}
               className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-200 ${isSaved
                   ? "text-[#FF5630] bg-[#FF5630]/10"
                   : "text-[#919EAB] hover:text-[#FF5630] hover:bg-[#FF5630]/10"
@@ -134,6 +137,7 @@ export function JobCard({ job, isSaved = false, onSave, onApply, index = 0 }: Jo
               <Heart className={`w-5 h-5 ${isSaved ? "fill-current" : ""}`} />
             </button>
             <button
+              type="button"
               className="flex-1 h-10 bg-[#1C252E] dark:bg-white text-white dark:text-[#1C252E] text-[13px] font-bold rounded-xl hover:bg-[#1C252E]/90 dark:hover:bg-white/90 active:scale-[0.98] transition-all duration-200"
               onClick={handleApplyClick}
             >

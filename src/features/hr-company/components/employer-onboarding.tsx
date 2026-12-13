@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import { getErrorMessage } from "@/shared/lib/api-error";
 import { AnimatePresence,motion,Variants } from "framer-motion";
 import { ArrowRight,Building2,CheckCircle,ChevronRight,Globe,Users } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -90,19 +91,26 @@ export function EmployerOnboarding() {
     });
 
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
 
     const handleComplete = async () => {
+        const trimmedName = formData.companyName.trim();
+        if (!trimmedName) {
+            setSubmitError("Vui lòng nhập tên doanh nghiệp.");
+            return;
+        }
         try {
             setIsSubmitting(true);
+            setSubmitError(null);
             await companyApi.createCompany({
-                name: formData.companyName,
-                website: formData.website,
+                name: trimmedName,
+                website: formData.website.trim(),
                 companySize: formData.size || undefined,
             });
             completeOnboarding();
             router.push("/employer/dashboard");
         } catch (error) {
-            console.error("Failed to create company", error);
+            setSubmitError(getErrorMessage(error, "Không thể tạo hồ sơ công ty. Vui lòng thử lại."));
         } finally {
             setIsSubmitting(false);
         }
@@ -253,8 +261,9 @@ export function EmployerOnboarding() {
                                             Trở lại
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => setStep(3)}
-                                            disabled={!formData.companyName}
+                                            disabled={!formData.companyName.trim()}
                                             className="h-12 flex-1 rounded-xl text-sm font-semibold bg-[#1C252E] dark:bg-white text-white dark:text-[#1C252E] hover:bg-[#1C252E]/90 dark:hover:bg-white/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
                                         >
                                             Tiếp tục
@@ -334,9 +343,17 @@ export function EmployerOnboarding() {
                                 </ul>
                             </motion.div>
 
+                            {/* Error Banner */}
+                            {submitError && (
+                                <p role="alert" className="text-sm text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 rounded-xl px-4 py-3">
+                                    {submitError}
+                                </p>
+                            )}
+
                             {/* CTA Button — Primary (§3.1) */}
                             <motion.div variants={fadeUp}>
                                 <button
+                                    type="button"
                                     onClick={handleComplete}
                                     disabled={isSubmitting}
                                     className="w-full h-14 rounded-xl text-base font-semibold bg-[#1C252E] dark:bg-white text-white dark:text-[#1C252E] hover:bg-[#1C252E]/90 dark:hover:bg-white/90 transition-colors disabled:opacity-50"

@@ -71,14 +71,21 @@ export function ConfirmDialog({
                         exit={{ opacity: 0, scale: 0.9, y: 20 }}
                         className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
                     >
-                        <div className="relative w-full max-w-sm bg-white/90 backdrop-blur-2xl rounded-[24px] shadow-2xl ring-1 ring-white/60 pointer-events-auto p-6 overflow-hidden">
+                        <div
+                            role="alertdialog"
+                            aria-modal="true"
+                            aria-label={title}
+                            className="relative w-full max-w-sm bg-white/95 dark:bg-[#1C252E]/95 backdrop-blur-2xl rounded-[24px] shadow-2xl ring-1 ring-white/60 dark:ring-white/10 pointer-events-auto p-6 overflow-hidden"
+                        >
                             {/* Decorative Top Gradient */}
                             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#22c55e] via-[#10b981] to-green-400 opacity-50"></div>
 
                             {/* Close button */}
                             <button
+                                type="button"
+                                aria-label="Đóng hộp thoại"
                                 onClick={onClose}
-                                className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100/50 transition-all active:scale-95"
+                                className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100/50 dark:hover:bg-white/10 transition-all active:scale-95"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -89,10 +96,10 @@ export function ConfirmDialog({
                                     <AlertTriangle className="w-8 h-8" />
                                 </div>
                                 <div>
-                                    <h3 className="text-xl font-bold text-slate-800 font-be-vietnam">
+                                    <h3 className="text-xl font-bold text-slate-800 dark:text-white font-be-vietnam">
                                         {title}
                                     </h3>
-                                    <p className="mt-2 text-sm text-slate-500 font-medium leading-relaxed">
+                                    <p className="mt-2 text-sm text-slate-500 dark:text-[#919EAB] font-medium leading-relaxed">
                                         {message}
                                     </p>
                                 </div>
@@ -104,7 +111,7 @@ export function ConfirmDialog({
                                     variant="outline"
                                     size="lg"
                                     onClick={onClose}
-                                    className="rounded-full border-slate-200 hover:bg-slate-50 text-slate-600 font-bold h-12"
+                                    className="rounded-full border-slate-200 dark:border-white/15 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-[#C4CDD5] font-bold h-12"
                                 >
                                     {cancelText}
                                 </Button>
@@ -191,6 +198,15 @@ export function useConfirmDialog() {
         setState((prev) => ({ ...prev, isOpen: false }));
         // Force-restore scroll in case AnimatePresence exit animation races
         document.body.style.overflow = "";
+    }, []);
+
+    React.useEffect(() => {
+        return () => {
+            if (resolveRef.current) {
+                resolveRef.current(false);
+                resolveRef.current = null;
+            }
+        };
     }, []);
 
     const DialogComponent = React.useMemo(

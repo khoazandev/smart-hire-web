@@ -12,7 +12,6 @@
  */
 
 import { useAuth } from "@/features/auth/hooks/use-auth";
-import type { NotificationResponse } from "@/features/notifications/api/notification-api";
 import { useNotificationStore } from "@/features/notifications/stores/notification-store";
 import { useToastHelpers } from "@/shared/components/ui/toast";
 import { useWebSocket } from "@/shared/hooks/use-websocket";
@@ -43,7 +42,7 @@ export function RealtimeProvider({
   readonly children: React.ReactNode;
 }) {
   const { isAuthenticated } = useAuth();
-  const { fetchUnreadCount } = useNotificationStore();
+  const fetchUnreadCount = useNotificationStore((s) => s.fetchUnreadCount);
   const toast = useToastHelpers();
 
   // Fetch initial unread count when authenticated
@@ -53,16 +52,9 @@ export function RealtimeProvider({
     }
   }, [isAuthenticated, fetchUnreadCount]);
 
-  // Connect WebSocket + handle incoming events with toast & store update
+  // Connect WebSocket + show toast notifications (store update is handled inside useWebSocket)
   useWebSocket({
     onEvent: (event: RealtimeEvent) => {
-      // 1. Handle Notifications specifically
-      if (event.type === EventType.NEW_NOTIFICATION) {
-        const notification = event.payload as NotificationResponse;
-        useNotificationStore.getState().addRealtimeNotification(notification);
-      }
-
-      // 2. Handle Toasts for all mapped events
       const label = EVENT_LABELS[event.type];
       if (label) {
         const payload = (event.payload ?? {}) as Record<string, unknown>;

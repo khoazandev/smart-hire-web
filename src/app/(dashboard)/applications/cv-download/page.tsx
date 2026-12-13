@@ -6,9 +6,9 @@ import { useCVBuilderStore } from "@/features/cv/stores/cv-builder-store";
 import { mockCVVersions } from "@/features/cv/types/cv-versions";
 import { Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect,useState } from "react";
+import { Suspense,useEffect,useState } from "react";
 
-export default function CVDowloadRenderer() {
+function CVDowloadRendererInner() {
     const searchParams = useSearchParams();
     const id = searchParams.get("id") || "cv-1";
     
@@ -63,7 +63,7 @@ export default function CVDowloadRenderer() {
                 max-width: 100% !important; 
                 margin: 0 !important; 
                 box-shadow: none !important; 
-                min-h: 0 !important;
+                min-height: 0 !important;
                 height: auto !important;
             }
             
@@ -112,12 +112,26 @@ export default function CVDowloadRenderer() {
                         data={customCvData}
                         editable={false}
                         onDataChange={() => {}}
-                        sectionOrder={designTokens?.sectionOrder || ["personalInfo", "summary", "experience", "education", "skills", "projects", "certifications", "activities"]}
+                        sectionOrder={designTokens?.sectionOrder || ["personal", "summary", "experience", "education", "skills", "projects", "certifications", "languages", "awards"]}
                         hiddenSections={designTokens?.hiddenSections || []}
                         showSectionToolbar={false}
                     />
                 </CVDesignPreviewWrapper>
             </div>
         </div>
+    );
+}
+
+export default function CVDowloadRenderer() {
+    return (
+        <Suspense
+            fallback={
+                <div className="flex h-screen items-center justify-center bg-white">
+                    <Loader2 className="w-10 h-10 text-emerald-500 animate-spin" />
+                </div>
+            }
+        >
+            <CVDowloadRendererInner />
+        </Suspense>
     );
 }

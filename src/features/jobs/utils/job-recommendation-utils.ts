@@ -80,8 +80,10 @@ function calculateLocationMatch(job: Job, profile: CandidateProfile): number {
     return 100;
   }
 
-  const profileCity = profile.location.toLowerCase();
-  const jobCity = job.location.toLowerCase();
+  const profileCity = profile.location.trim().toLowerCase();
+  const jobCity = (job.location || "").trim().toLowerCase();
+
+  if (!profileCity || !jobCity) return 30;
 
   // Same city
   if (profileCity.includes(jobCity) || jobCity.includes(profileCity)) {

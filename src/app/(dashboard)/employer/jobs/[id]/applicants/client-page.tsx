@@ -46,10 +46,10 @@ export function EmployerApplicantsClient({ jobId }: EmployerApplicantsClientProp
 
         result.sort((a, b) => {
             if (sortBy === "score-desc") {
-                return b.aiAnalysis.matchScore - a.aiAnalysis.matchScore;
+                return (b.aiAnalysis?.matchScore ?? -1) - (a.aiAnalysis?.matchScore ?? -1);
             }
             if (sortBy === "score-asc") {
-                return a.aiAnalysis.matchScore - b.aiAnalysis.matchScore;
+                return (a.aiAnalysis?.matchScore ?? -1) - (b.aiAnalysis?.matchScore ?? -1);
             }
             if (sortBy === "date-desc") {
                 return new Date(b.appliedAt).getTime() - new Date(a.appliedAt).getTime();
@@ -96,14 +96,18 @@ export function EmployerApplicantsClient({ jobId }: EmployerApplicantsClientProp
                                 <div>
                                     <p className="text-xs font-semibold text-[#919EAB] uppercase tracking-wider">Top Match</p>
                                     <p className="text-lg font-bold text-[#1C252E] dark:text-white">
-                                        {Math.max(...mockEmployerApplicants.map(a => a.aiAnalysis.matchScore))}%
+                                        {mockEmployerApplicants.length > 0
+                                            ? Math.max(...mockEmployerApplicants.map(a => a.aiAnalysis?.matchScore ?? 0))
+                                            : 0}%
                                     </p>
                                 </div>
                                 <div className="w-px h-8 bg-[rgba(145,158,171,0.15)] dark:bg-white/[0.08]" />
                                 <div>
                                     <p className="text-xs font-semibold text-[#919EAB] uppercase tracking-wider">Trung bình</p>
                                     <p className="text-lg font-bold text-[#1C252E] dark:text-white">
-                                        {Math.round(mockEmployerApplicants.reduce((acc, curr) => acc + curr.aiAnalysis.matchScore, 0) / mockEmployerApplicants.length)}%
+                                        {mockEmployerApplicants.length > 0
+                                            ? Math.round(mockEmployerApplicants.reduce((acc, curr) => acc + (curr.aiAnalysis?.matchScore ?? 0), 0) / mockEmployerApplicants.length)
+                                            : 0}%
                                     </p>
                                 </div>
                             </div>

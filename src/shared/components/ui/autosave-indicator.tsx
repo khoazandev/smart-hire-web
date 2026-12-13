@@ -114,9 +114,28 @@ export function useAutosave<T>(
 
     const [status, setStatus] = React.useState<SaveStatus>("idle");
     const [lastSaved, setLastSaved] = React.useState<Date | null>(null);
-    const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+    const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const resetTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
     const initialDataRef = React.useRef<T>(data);
     const isFirstRender = React.useRef(true);
+
+    const scheduleIdleReset = React.useCallback((delayMs: number) => {
+        if (resetTimerRef.current) {
+            clearTimeout(resetTimerRef.current);
+        }
+        resetTimerRef.current = setTimeout(() => {
+            setStatus("idle");
+            resetTimerRef.current = null;
+        }, delayMs);
+    }, []);
+
+    React.useEffect(() => {
+        return () => {
+            if (resetTimerRef.current) {
+                clearTimeout(resetTimerRef.current);
+            }
+        };
+    }, []);
 
     // Debounced save
     React.useEffect(() => {
@@ -143,10 +162,10 @@ export function useAutosave<T>(
                 setLastSaved(new Date());
 
                 // Reset to idle after a while
-                setTimeout(() => setStatus("idle"), 2000);
+                scheduleIdleReset(2000);
             } catch {
                 setStatus("error");
-                setTimeout(() => setStatus("idle"), 3000);
+                scheduleIdleReset(3000);
             }
         }, debounceMs);
 
@@ -155,7 +174,7 @@ export function useAutosave<T>(
                 clearTimeout(timeoutRef.current);
             }
         };
-    }, [data, onSave, debounceMs, enabled]);
+    }, [data, onSave, debounceMs, enabled, scheduleIdleReset]);
 
     // Manual save
     const save = React.useCallback(async () => {
@@ -164,12 +183,12 @@ export function useAutosave<T>(
             await onSave(data);
             setStatus("saved");
             setLastSaved(new Date());
-            setTimeout(() => setStatus("idle"), 2000);
+            scheduleIdleReset(2000);
         } catch {
             setStatus("error");
-            setTimeout(() => setStatus("idle"), 3000);
+            scheduleIdleReset(3000);
         }
-    }, [data, onSave]);
+    }, [data, onSave, scheduleIdleReset]);
 
     return { status, lastSaved, save };
 }

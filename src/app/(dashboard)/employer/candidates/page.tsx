@@ -4,7 +4,6 @@ import { ApplicantDrawer } from "@/features/employer/components/applicant-drawer
 import { ApplicantList } from "@/features/employer/components/applicant-list";
 import { ApplicantsFilter } from "@/features/employer/components/applicants-filter";
 import { useApplicants } from "@/features/employer/hooks/use-applicants";
-import { EmployerApplicant } from "@/features/employer/types/mock-applicants";
 import { hrJobApi } from "@/features/hr-jobs/api/hr-job-api";
 import { HrJobResponse } from "@/features/hr-jobs/types/hr-job-api-types";
 import { PageSection } from "@/shared/components/layout/page-section";
@@ -21,17 +20,23 @@ export default function EmployerCandidatesPage() {
     const [jobs, setJobs] = useState<HrJobResponse[]>([]);
     const [isLoadingJobs, setIsLoadingJobs] = useState(true);
 
-    const { applicants, isLoading: isLoadingApplicants, refetch } = useApplicants(selectedJobId, {
+    const { applicants, isLoading: isLoadingApplicants, error: applicantsError, refetch } = useApplicants(selectedJobId, {
         search: searchQuery,
         sortBy
     });
 
-    const [selectedApplicant, setSelectedApplicant] = useState<EmployerApplicant | null>(null);
+    const [selectedApplicantId, setSelectedApplicantId] = useState<string | number | null>(null);
+    const selectedApplicant = selectedApplicantId !== null
+        ? applicants.find((a) => String(a.id) === String(selectedApplicantId)) ?? null
+        : null;
 
     useEffect(() => {
+        let cancelled = false;
         hrJobApi.getMyJobs()
-            .then(data => setJobs(data))
-            .finally(() => setIsLoadingJobs(false));
+            .then(data => { if (!cancelled) setJobs(data); })
+            .catch(() => { if (!cancelled) setJobs([]); })
+            .finally(() => { if (!cancelled) setIsLoadingJobs(false); });
+        return () => { cancelled = true; };
     }, []);
 
     return (
@@ -110,10 +115,21 @@ export default function EmployerCandidatesPage() {
                         <div className="flex justify-center py-20">
                             <Loader2 className="w-8 h-8 animate-spin text-[#919EAB]" />
                         </div>
+                    ) : applicantsError ? (
+                        <div className="p-8 text-center bg-white dark:bg-[#1C252E] rounded-2xl border border-red-200 dark:border-red-800/40 text-red-500">
+                            <p className="text-sm font-medium mb-3">{applicantsError}</p>
+                            <button
+                                type="button"
+                                onClick={refetch}
+                                className="px-4 py-2 rounded-full bg-[#22c55e] text-white text-xs font-semibold hover:bg-[#16a34a]"
+                            >
+                                Thử lại
+                            </button>
+                        </div>
                     ) : (
                         <ApplicantList 
                             applicants={applicants}
-                            onSelectApplicant={setSelectedApplicant}
+                            onSelectApplicant={(app) => setSelectedApplicantId(app.id)}
                         />
                     )}
                 </div>
@@ -123,7 +139,7 @@ export default function EmployerCandidatesPage() {
             <ApplicantDrawer 
                 applicant={selectedApplicant}
                 isOpen={!!selectedApplicant}
-                onClose={() => setSelectedApplicant(null)}
+                onClose={() => setSelectedApplicantId(null)}
                 jobId={String(selectedApplicant?.jobId ?? selectedJobId)}
                 onApplicantUpdated={refetch}
             />

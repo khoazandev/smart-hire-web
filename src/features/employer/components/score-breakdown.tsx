@@ -5,10 +5,18 @@ import { motion } from "framer-motion";
 import { AIAnalysis } from "../types/mock-applicants";
 
 interface ScoreBreakdownProps {
-    breakdown: AIAnalysis["breakdown"];
+    breakdown?: AIAnalysis["breakdown"] | null;
 }
 
+const clampScore = (val: unknown): number => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(100, n));
+};
+
 export function ScoreBreakdown({ breakdown }: ScoreBreakdownProps) {
+    if (!breakdown) return null;
+
     const getColor = (score: number) => {
         if (score >= 80) return "bg-green-500";
         if (score >= 50) return "bg-amber-500";
@@ -16,9 +24,9 @@ export function ScoreBreakdown({ breakdown }: ScoreBreakdownProps) {
     };
 
     const items = [
-        { label: "Độ hợp Kỹ năng", score: breakdown.skillMatch },
-        { label: "Kinh nghiệm", score: breakdown.experienceMatch },
-        { label: "Độ hợp văn hóa", score: breakdown.semanticMatch },
+        { label: "Độ hợp Kỹ năng", score: clampScore(breakdown.skillMatch) },
+        { label: "Kinh nghiệm", score: clampScore(breakdown.experienceMatch) },
+        { label: "Độ hợp văn hóa", score: clampScore(breakdown.semanticMatch) },
     ];
 
     return (

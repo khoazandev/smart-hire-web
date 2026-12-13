@@ -133,6 +133,26 @@ export const EditableText = React.memo(function EditableText({
         setIsFocused(true);
     }, []);
 
+    /* ── Force plain-text paste (prevents rich HTML/style injection) ── */
+    const handlePaste = useCallback(
+        (e: React.ClipboardEvent) => {
+            e.preventDefault();
+            const rawText = e.clipboardData.getData("text/plain");
+            const text = multiline ? rawText : rawText.replace(/[\r\n]+/g, " ");
+            const selection = window.getSelection();
+            if (!selection || selection.rangeCount === 0) return;
+            selection.deleteFromDocument();
+            const range = selection.getRangeAt(0);
+            const textNode = document.createTextNode(text);
+            range.insertNode(textNode);
+            range.setStartAfter(textNode);
+            range.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(range);
+        },
+        [multiline],
+    );
+
     const isEmpty = !value || value.trim().length === 0;
 
     return (
@@ -143,6 +163,7 @@ export const EditableText = React.memo(function EditableText({
             onBlur={handleBlur}
             onFocus={handleFocus}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             onCompositionStart={handleCompositionStart}
             onCompositionEnd={handleCompositionEnd}
             className={cn(

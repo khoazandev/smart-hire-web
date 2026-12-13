@@ -24,10 +24,16 @@ createContext,
 useCallback,
 useEffect,
 useMemo,
+useRef,
 useState,
 } from "react";
 import { authApi } from "../api/auth-api";
-import { tokenStorage } from "../lib/token-storage";
+import {
+clearSessionCookie,
+SESSION_COOKIE_NAME,
+setSessionCookie as writeSessionCookie,
+tokenStorage,
+} from "../lib/token-storage";
 import type {
 AuthLoginData,
 AuthStatus,
@@ -40,7 +46,15 @@ UserData,
 
 // ─── Helpers ─────────────────────────────────────────────
 
-const SESSION_COOKIE_NAME = "smarthire-session";
+const VALID_ROLES = new Set<SessionUser["role"]>(["candidate", "hr", "admin"]);
+
+function normalizeRole(raw: unknown): SessionUser["role"] {
+    if (typeof raw === "string") {
+        const lower = raw.toLowerCase() as SessionUser["role"];
+        if (VALID_ROLES.has(lower)) return lower;
+    }
+    return "candidate";
+}
 
 /** Map the flat backend login/register payload to SessionUser */
 function toSessionUser(d: AuthLoginData): SessionUser {
@@ -48,7 +62,7 @@ function toSessionUser(d: AuthLoginData): SessionUser {
         id: String(d.userId),
         fullName: d.fullName,
         email: d.email,
-        role: d.role.toLowerCase() as SessionUser["role"],
+        role: normalizeRole(d.role),
         joinedDate: new Date().toISOString(),
         isNewUser: !(d.isOnboarded ?? false),
         isOnboarded: d.isOnboarded ?? false, // Mapped from backend payload
@@ -61,28 +75,18 @@ function userDataToSession(d: UserData): SessionUser {
         id: String(d.id),
         fullName: d.fullName,
         email: d.email,
-        role: d.role.toLowerCase() as SessionUser["role"],
+        role: normalizeRole(d.role),
         avatarUrl: d.avatarUrl ?? undefined,
         phone: d.phone ?? undefined,
         joinedDate: d.createdAt,
-        isNewUser: false,
+        isNewUser: !(d.isOnboarded ?? false),
         isOnboarded: d.isOnboarded ?? false,
     };
 }
 
-/** Set a cookie the Next.js edge middleware can read to gate routes */
+/** Set a short-lived routing cookie the Next.js proxy can read to gate routes */
 function setSessionCookie(user: SessionUser) {
-    if (typeof document === "undefined") return;
-    const value = encodeURIComponent(
-        JSON.stringify({ role: user.role, isNewUser: user.isNewUser ?? false })
-    );
-    const secure = window.location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `${SESSION_COOKIE_NAME}=${value}; path=/; SameSite=Lax; max-age=${60 * 60 * 24 * 7}${secure}`;
-}
-
-function clearSessionCookie() {
-    if (typeof document === "undefined") return;
-    document.cookie = `${SESSION_COOKIE_NAME}=; path=/; SameSite=Lax; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+    writeSessionCookie(user.role, user.isNewUser ?? false);
 }
 
 // ─── Context Value ───────────────────────────────────────
@@ -106,27 +110,34 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<SessionUser | null>(null);
     const [status, setStatus] = useState<AuthStatus>("loading");
+    const authGenerationRef = useRef(0);
 
     // ── Session restore on mount ─────────────────────────
     useEffect(() => {
-        const token = tokenStorage.getAccessToken();
-        if (!token) {
+        const hasToken = Boolean(tokenStorage.getAccessToken() || tokenStorage.getRefreshToken());
+        if (!hasToken) {
+            clearSessionCookie();
             setStatus("unauthenticated");
             return;
         }
 
-        // Try to validate the stored token via /auth/me
+        let cancelled = false;
+        const generation = authGenerationRef.current;
+
+        // Try to validate the stored token via /users/me
         authApi
             .getMe()
             .then((res) => {
-                const meData = res.data.data;
+                if (cancelled || generation !== authGenerationRef.current) return;
+                const meData = res.data?.data;
 
                 // Try the rich UserData shape first, fall back to slim { email }
-                if ("id" in meData && "fullName" in meData) {
+                if (meData && typeof meData === "object" && "id" in meData && "fullName" in meData) {
                     const sessionUser = userDataToSession(meData as unknown as UserData);
                     setUser(sessionUser);
                     setSessionCookie(sessionUser);
-                } else {
+                    setStatus("authenticated");
+                } else if (meData && typeof meData === "object" && "email" in meData) {
                     // Legacy slim response — best-effort
                     const slim = meData as unknown as { email: string };
                     const sessionUser: SessionUser = {
@@ -138,23 +149,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     };
                     setUser(sessionUser);
                     setSessionCookie(sessionUser);
+                    setStatus("authenticated");
+                } else {
+                    throw new Error("Invalid user profile response");
                 }
-                setStatus("authenticated");
             })
             .catch(() => {
+                if (cancelled || generation !== authGenerationRef.current) return;
                 // Token expired or invalid — clear and mark unauthenticated
                 tokenStorage.clearTokens();
                 clearSessionCookie();
                 setStatus("unauthenticated");
             });
+
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     // ── Login ────────────────────────────────────────────
     const login = useCallback(async (email: string, password: string): Promise<SessionUser> => {
+        const generation = ++authGenerationRef.current;
         setStatus("loading");
         try {
             const res = await authApi.login(email, password);
-            const payload = res.data.data; // AuthLoginData
+            if (generation !== authGenerationRef.current) {
+                throw new Error("Phiên đăng nhập đã bị hủy.");
+            }
+            const payload = res.data?.data; // AuthLoginData
+            if (!payload?.accessToken || !payload?.refreshToken) {
+                throw new Error("Phản hồi đăng nhập không hợp lệ.");
+            }
 
             tokenStorage.setTokens(payload.accessToken, payload.refreshToken);
 
@@ -162,15 +187,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             let sessionUser: SessionUser;
             try {
                 const meRes = await authApi.getMe();
-                const meData = meRes.data.data;
-                if ("id" in meData && "fullName" in meData) {
+                const meData = meRes.data?.data;
+                if (meData && typeof meData === "object" && "id" in meData && "fullName" in meData) {
                     sessionUser = userDataToSession(meData as unknown as UserData);
                 } else {
                     sessionUser = toSessionUser(payload);
                 }
             } catch {
-                // Fallback if /auth/me fails
+                // Fallback if /users/me fails
                 sessionUser = toSessionUser(payload);
+            }
+
+            if (generation !== authGenerationRef.current) {
+                throw new Error("Phiên đăng nhập đã bị hủy.");
             }
 
             setUser(sessionUser);
@@ -178,33 +207,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setStatus("authenticated");
             return sessionUser;
         } catch (err) {
-            setStatus("unauthenticated");
+            if (generation === authGenerationRef.current) {
+                setUser(null);
+                setStatus("unauthenticated");
+            }
             throw new Error(getErrorMessage(err, "Đã xảy ra lỗi không xác định khi đăng nhập."));
         }
     }, []);
 
     // ── Register ─────────────────────────────────────────
     const register = useCallback(async (data: RegisterPayload) => {
+        const generation = ++authGenerationRef.current;
         setStatus("loading");
         try {
             const res = await authApi.register(data);
-            const payload = res.data.data; // AuthLoginData
+            if (generation !== authGenerationRef.current) return;
+            const payload = res.data?.data; // AuthLoginData
+            if (!payload || typeof payload !== "object") {
+                throw new Error("Phản hồi đăng ký không hợp lệ.");
+            }
 
-            tokenStorage.setTokens(payload.accessToken, payload.refreshToken);
-            const sessionUser = toSessionUser(payload);
-            setUser(sessionUser);
-            setSessionCookie(sessionUser);
-            setStatus("authenticated");
+            if (payload.accessToken && payload.refreshToken) {
+                tokenStorage.setTokens(payload.accessToken, payload.refreshToken);
+                const sessionUser = toSessionUser(payload);
+                setUser(sessionUser);
+                setSessionCookie(sessionUser);
+                setStatus("authenticated");
+            } else {
+                setUser(null);
+                setStatus("unauthenticated");
+            }
         } catch (err) {
-            setStatus("unauthenticated");
+            if (generation === authGenerationRef.current) {
+                setUser(null);
+                setStatus("unauthenticated");
+            }
             throw new Error(getErrorMessage(err, "Đã xảy ra lỗi không xác định khi đăng ký."));
         }
     }, []);
 
     // ── Logout ───────────────────────────────────────────
     const logout = useCallback(() => {
+        authGenerationRef.current += 1;
         tokenStorage.clearTokens();
         clearSessionCookie();
+        if (typeof window !== "undefined") {
+            try {
+                localStorage.removeItem(SESSION_COOKIE_NAME);
+            } catch {
+                // ignore storage errors
+            }
+        }
         setUser(null);
         setStatus("unauthenticated");
     }, []);

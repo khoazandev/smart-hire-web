@@ -10,10 +10,13 @@
 
 import { motion } from "framer-motion";
 import { Loader2,LogIn,ShieldAlert } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect,type ReactNode } from "react";
 import { useAuth } from "../hooks/use-auth";
 import type { UserRole } from "../types/auth-types";
+
+const EMPTY_ROLES: UserRole[] = [];
 
 // ─── Props ───────────────────────────────────────────
 interface RouteGuardProps {
@@ -69,7 +72,7 @@ function UnauthorizedScreen() {
 }
 
 // ─── Unauthenticated Screen ─────────────────────────
-function UnauthenticatedScreen() {
+function UnauthenticatedScreen({ loginPath = "/login" }: { readonly loginPath?: string }) {
     return (
         <div className="flex min-h-[60vh] items-center justify-center">
             <motion.div
@@ -80,16 +83,16 @@ function UnauthenticatedScreen() {
                 <div className="w-14 h-14 rounded-2xl bg-[#22c55e]/10 flex items-center justify-center">
                     <LogIn className="w-7 h-7 text-[#22c55e]" />
                 </div>
-                <h2 className="text-lg font-bold text-[#1C252E]">Vui lòng đăng nhập</h2>
-                <p className="text-sm text-slate-500">
+                <h2 className="text-lg font-bold text-[#1C252E] dark:text-white">Vui lòng đăng nhập</h2>
+                <p className="text-sm text-slate-500 dark:text-[#919EAB]">
                     Bạn cần đăng nhập để truy cập trang này.
                 </p>
-                <a
-                    href="/login"
-                    className="mt-2 px-5 py-2 text-sm font-semibold bg-[#22c55e] text-white rounded-xl hover:bg-[#22c55e] transition-colors"
+                <Link
+                    href={loginPath}
+                    className="mt-2 px-5 py-2 text-sm font-semibold bg-[#22c55e] text-white rounded-xl hover:bg-[#16a34a] transition-colors"
                 >
                     Đăng nhập
-                </a>
+                </Link>
             </motion.div>
         </div>
     );
@@ -98,7 +101,7 @@ function UnauthenticatedScreen() {
 // ─── Route Guard ─────────────────────────────────────
 export function RouteGuard({
     children,
-    allowedRoles = [],
+    allowedRoles = EMPTY_ROLES,
     loginPath = "/login",
     unauthorizedPath,
     loadingFallback,
@@ -118,9 +121,8 @@ export function RouteGuard({
     useEffect(() => {
         if (
             status === "authenticated" &&
-            user &&
             allowedRoles.length > 0 &&
-            !allowedRoles.includes(user.role) &&
+            (!user || !allowedRoles.includes(user.role)) &&
             unauthorizedPath
         ) {
             router.replace(unauthorizedPath);
@@ -134,11 +136,11 @@ export function RouteGuard({
 
     // Not logged in
     if (!isAuthenticated) {
-        return <UnauthenticatedScreen />;
+        return <UnauthenticatedScreen loginPath={loginPath} />;
     }
 
-    // Role check
-    if (allowedRoles.length > 0 && user && !allowedRoles.includes(user.role)) {
+    // Role check (fail closed if user missing or role not allowed)
+    if (allowedRoles.length > 0 && (!user || !allowedRoles.includes(user.role))) {
         return <>{unauthorizedFallback ?? <UnauthorizedScreen />}</>;
     }
 

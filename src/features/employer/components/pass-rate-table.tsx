@@ -156,7 +156,7 @@ export default function PassRateTable({
                     {sorted.length} vị trí • {fmtNumber(sorted.reduce((s, r) => s + r.totalApplicants, 0))} ứng viên tổng
                 </span>
                 <span className="text-[10px] text-[#919EAB]">
-                    Thời gian tuyển TB: {Math.round(sorted.reduce((s, r) => s + r.avgTimeToHire, 0) / sorted.length)} ngày
+                    Thời gian tuyển TB: {sorted.length > 0 ? Math.round(sorted.reduce((s, r) => s + r.avgTimeToHire, 0) / sorted.length) : 0} ngày
                 </span>
             </motion.div>
         </div>

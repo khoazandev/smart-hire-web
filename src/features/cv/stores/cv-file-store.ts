@@ -94,7 +94,6 @@ export const useCvFileStore = create<CvFileStore>((set, get) => ({
   downloadCvFile: async (id: number, fileName: string) => {
     try {
       const blobData = await profileApi.downloadCvFile(id);
-      // Create a blob URL and trigger synthetic download
       const blob = new Blob([blobData.data]);
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -103,27 +102,28 @@ export const useCvFileStore = create<CvFileStore>((set, get) => ({
       document.body.appendChild(link);
       link.click();
       link.parentNode?.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (err: unknown) {
-      set({ error: "Lỗi khi tải file CV" });
+      set({ error: getErrorMessage(err, "Lỗi khi tải file CV") });
       throw err;
     }
   },
 
   viewCvFile: async (id: number, fileType: string) => {
     try {
-      set({ isLoading: true });
       const blobData = await profileApi.downloadCvFile(id);
-      const mimeType = fileType === "PDF" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      const mimeType =
+        fileType.toUpperCase() === "PDF"
+          ? "application/pdf"
+          : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       const blob = new Blob([blobData.data], { type: mimeType });
       const url = window.URL.createObjectURL(blob);
-      window.open(url, "_blank");
-      
+      window.open(url, "_blank", "noopener,noreferrer");
+
       // Cleanup after a delay since window.open is async
-      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
-      set({ isLoading: false });
+      setTimeout(() => window.URL.revokeObjectURL(url), 15_000);
     } catch (err: unknown) {
-      set({ error: "Lỗi khi xem file CV", isLoading: false });
+      set({ error: getErrorMessage(err, "Lỗi khi xem file CV") });
       throw err;
     }
   },

@@ -55,11 +55,11 @@ export function getFileExtension(filename: string): string {
  *  - `formatFileSize(512)`       → `"512 B"`
  */
 export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return "0 B";
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
 
-  const units = ["B", "KB", "MB", "GB"];
+  const units = ["B", "KB", "MB", "GB", "TB"];
   const k = 1024;
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  const i = Math.min(units.length - 1, Math.max(0, Math.floor(Math.log(bytes) / Math.log(k))));
   const size = bytes / Math.pow(k, i);
 
   return `${size % 1 === 0 ? size : size.toFixed(1)} ${units[i]}`;
@@ -89,25 +89,27 @@ export function validateFile(
     );
   }
 
-  // MIME type check
-  if (rules.allowedTypes.length > 0 && !rules.allowedTypes.includes(file.type)) {
+  const ext = getFileExtension(file.name);
+  const extAllowed =
+    rules.allowedExtensions.length === 0 || rules.allowedExtensions.includes(ext);
+
+  // MIME type check (allow empty MIME when browser omits it if extension is valid)
+  const mimeRejected =
+    rules.allowedTypes.length > 0 &&
+    !rules.allowedTypes.includes(file.type) &&
+    !(file.type === "" && ext !== "" && extAllowed);
+
+  if (mimeRejected) {
     errors.push(
       `Loại file không được hỗ trợ. Chấp nhận: ${rules.allowedExtensions.map((e) => `.${e}`).join(", ")}`
     );
   }
 
-  // Extension check (fallback when MIME is unreliable)
-  const ext = getFileExtension(file.name);
-  if (
-    rules.allowedExtensions.length > 0 &&
-    !rules.allowedExtensions.includes(ext)
-  ) {
-    // Only add if we haven't already flagged MIME
-    if (rules.allowedTypes.length === 0 || rules.allowedTypes.includes(file.type)) {
-      errors.push(
-        `Phần mở rộng .${ext} không hợp lệ. Chấp nhận: ${rules.allowedExtensions.map((e) => `.${e}`).join(", ")}`
-      );
-    }
+  // Extension check
+  if (!extAllowed && !mimeRejected) {
+    errors.push(
+      `Phần mở rộng ${ext ? `.${ext}` : "(không có)"} không hợp lệ. Chấp nhận: ${rules.allowedExtensions.map((e) => `.${e}`).join(", ")}`
+    );
   }
 
   return { valid: errors.length === 0, errors };

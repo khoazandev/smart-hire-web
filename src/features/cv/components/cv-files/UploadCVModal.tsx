@@ -32,10 +32,19 @@ export function UploadCVModal({ isOpen, onClose, onUpload }: UploadCVModalProps)
     const [isPrimary, setIsPrimary] = React.useState(true);
     const [error, setError] = React.useState("");
     const fileInputRef = React.useRef<HTMLInputElement>(null);
+    const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const isUploading = uploadState === "uploading";
+
+    React.useEffect(() => {
+        return () => {
+            if (timerRef.current) clearTimeout(timerRef.current);
+        };
+    }, []);
 
     React.useEffect(() => {
         if (!isOpen) {
-            setTimeout(() => {
+            if (timerRef.current) clearTimeout(timerRef.current);
+            timerRef.current = setTimeout(() => {
                 setUploadState("idle");
                 setSelectedFile(null);
                 setIsPrimary(true);
@@ -43,6 +52,15 @@ export function UploadCVModal({ isOpen, onClose, onUpload }: UploadCVModalProps)
             }, 300);
         }
     }, [isOpen]);
+
+    React.useEffect(() => {
+        if (!isOpen || isUploading) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onClose();
+        };
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [isOpen, isUploading, onClose]);
 
     const validateFile = (file: File): string | null => {
         if (!ACCEPTED_TYPES[file.type] && !file.name.toLowerCase().endsWith('.pdf') && !file.name.toLowerCase().endsWith('.docx')) {
@@ -84,6 +102,7 @@ export function UploadCVModal({ isOpen, onClose, onUpload }: UploadCVModalProps)
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = "";
         if (file) handleFile(file);
     };
 
@@ -94,7 +113,7 @@ export function UploadCVModal({ isOpen, onClose, onUpload }: UploadCVModalProps)
         try {
             await uploadCvFile(selectedFile, isPrimary);
             setUploadState("success");
-            setTimeout(() => {
+            timerRef.current = setTimeout(() => {
                 onUpload();
                 onClose();
             }, 1200);
@@ -116,13 +135,16 @@ export function UploadCVModal({ isOpen, onClose, onUpload }: UploadCVModalProps)
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        onClick={onClose}
+                        onClick={!isUploading ? onClose : undefined}
                         className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
                     />
 
                     {/* Modal */}
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={!isUploading ? onClose : undefined}>
                         <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Tải CV lên"
                             initial={{ opacity: 0, scale: 0.95, y: 20 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -137,8 +159,11 @@ export function UploadCVModal({ isOpen, onClose, onUpload }: UploadCVModalProps)
                                     <p className="text-sm text-[#637381] dark:text-[#919EAB] mt-0.5">Hỗ trợ PDF và DOCX, tối đa 10MB</p>
                                 </div>
                                 <button
+                                    type="button"
+                                    aria-label="Đóng"
+                                    disabled={isUploading}
                                     onClick={onClose}
-                                    className="w-9 h-9 rounded-xl flex items-center justify-center text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white hover:bg-[rgba(145,158,171,0.08)] dark:hover:bg-white/[0.06] transition-colors"
+                                    className="w-9 h-9 rounded-xl flex items-center justify-center text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white hover:bg-[rgba(145,158,171,0.08)] dark:hover:bg-white/[0.06] transition-colors disabled:opacity-40"
                                 >
                                     <X className="w-5 h-5" />
                                 </button>

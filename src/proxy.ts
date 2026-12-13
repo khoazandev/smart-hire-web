@@ -28,10 +28,23 @@ const PROTECTED_PREFIXES = [
 const HR_PREFIXES = ["/company-profile", "/employer", "/hr"];
 const ADMIN_PREFIXES = ["/admin"];
 
+const VALID_ROLES = new Set(["candidate", "hr", "admin"]);
+
 function parseSessionCookie(value?: string): SessionCookie | null {
   if (!value) return null;
   try {
-    return JSON.parse(decodeURIComponent(value)) as SessionCookie;
+    const parsed: unknown = JSON.parse(decodeURIComponent(value));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    const role = (parsed as { role?: unknown }).role;
+    if (typeof role !== "string" || !VALID_ROLES.has(role)) {
+      return null;
+    }
+    return {
+      role: role as SessionCookie["role"],
+      isNewUser: Boolean((parsed as { isNewUser?: unknown }).isNewUser),
+    };
   } catch {
     return null;
   }
@@ -42,11 +55,14 @@ function startsWithAny(pathname: string, prefixes: string[]) {
 }
 
 function redirectTo(pathname: string, request: NextRequest) {
-  return NextResponse.redirect(new URL(pathname, request.url));
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+  return NextResponse.redirect(url);
 }
 
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const isProtected = startsWithAny(pathname, PROTECTED_PREFIXES)
     || startsWithAny(pathname, HR_PREFIXES)
     || startsWithAny(pathname, ADMIN_PREFIXES);
@@ -57,8 +73,18 @@ export function proxy(request: NextRequest) {
 
   const session = parseSessionCookie(request.cookies.get(SESSION_COOKIE_NAME)?.value);
   if (!session?.role) {
-    const loginUrl = new URL(LOGIN_PATH, request.url);
-    loginUrl.searchParams.set("next", pathname);
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = LOGIN_PATH;
+    loginUrl.search = "";
+    const candidateNext = `${pathname}${search}`;
+    if (
+      candidateNext.startsWith("/") &&
+      !candidateNext.startsWith("//") &&
+      !candidateNext.startsWith("/\\") &&
+      !candidateNext.includes("\\")
+    ) {
+      loginUrl.searchParams.set("next", candidateNext);
+    }
     return NextResponse.redirect(loginUrl);
   }
 

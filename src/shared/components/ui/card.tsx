@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/shared/utils/cn";
-import { motion } from "framer-motion";
+import { type HTMLMotionProps,motion } from "framer-motion";
 import * as React from "react";
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -32,14 +32,16 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         );
 
         if (interactive || hoverEffect) {
+            const { children, ...restProps } = props;
             return (
                 <motion.div
                     ref={ref}
                     className={baseClasses}
                     whileHover={{ y: -4, transition: { duration: 0.2 } }}
                     whileTap={{ scale: 0.99 }}
+                    {...(restProps as HTMLMotionProps<"div">)}
                 >
-                    {props.children}
+                    {children}
                 </motion.div>
             );
         }

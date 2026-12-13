@@ -42,10 +42,15 @@ export function AnimatedCounter({
     React.useEffect(() => {
         if (!isVisible) return;
 
+        const end = Number.isFinite(value) ? Math.max(0, value) : 0;
+        if (end <= 0) {
+            setCount(0);
+            return;
+        }
+
         let start = 0;
-        const end = value;
-        const incrementTime = (duration * 1000) / end;
         const step = Math.max(1, Math.floor(end / 100));
+        const incrementTime = Math.max(10, (duration * 1000 * step) / end);
 
         const timer = setInterval(() => {
             start += step;
@@ -55,7 +60,7 @@ export function AnimatedCounter({
             } else {
                 setCount(start);
             }
-        }, incrementTime * step);
+        }, incrementTime);
 
         return () => clearInterval(timer);
     }, [isVisible, value, duration]);

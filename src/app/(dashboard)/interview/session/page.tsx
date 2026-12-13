@@ -30,23 +30,42 @@ export default function InterviewSessionPage() {
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const { mutate: createInterview } = useCreateInterview();
     const hasCreatedRef = useRef(false);
+    const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+    const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+        const id = setTimeout(() => {
+            timersRef.current = timersRef.current.filter((t) => t !== id);
+            fn();
+        }, ms);
+        timersRef.current.push(id);
+        return id;
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            timersRef.current.forEach((id) => clearTimeout(id));
+            timersRef.current = [];
+        };
+    }, []);
 
     const currentQuestion = useMemo(
         () => mockInterviewQuestions[currentQIndex] ?? null,
         [currentQIndex]
     );
 
-    const progress = useMemo(
-        () => Math.round((currentQIndex / mockInterviewQuestions.length) * 100),
-        [currentQIndex]
-    );
+    const progress = useMemo(() => {
+        if (isComplete) return 100;
+        return mockInterviewQuestions.length > 0
+            ? Math.round((currentQIndex / mockInterviewQuestions.length) * 100)
+            : 0;
+    }, [currentQIndex, isComplete]);
 
     // Auto-scroll to bottom
     useEffect(() => {
         chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages, isTyping]);
 
-    // Create interview record in backend on mount
+    // Create interview record in backend on mount only when a valid numeric applicationId is provided
     useEffect(() => {
         if (hasCreatedRef.current) return;
         hasCreatedRef.current = true;
@@ -54,10 +73,12 @@ export default function InterviewSessionPage() {
         const params = new URLSearchParams(window.location.search);
         const cvId = params.get("cv");
         const jobId = params.get("job");
+        const appIdParam = params.get("applicationId");
+        const parsedAppId = appIdParam ? Number(appIdParam) : NaN;
 
-        if (cvId && jobId) {
+        if (cvId && jobId && Number.isInteger(parsedAppId) && parsedAppId > 0) {
             createInterview({
-                applicationId: Number(jobId) || 1,
+                applicationId: parsedAppId,
                 roomName: `AI Interview - CV:${cvId} Job:${jobId}`,
                 scheduledAt: new Date().toISOString(),
                 durationMinutes: 30,
@@ -70,12 +91,13 @@ export default function InterviewSessionPage() {
 
     // Push AI question as a chat message with typing delay
     const pushAIQuestion = useCallback(
-        (question: InterviewQuestion) => {
+        (question: InterviewQuestion | undefined) => {
+            if (!question) return;
             setIsTyping(true);
             setShowHint(false);
 
             const delay = 800 + Math.random() * 800;
-            setTimeout(() => {
+            scheduleTimer(() => {
                 setMessages((prev) => [
                     ...prev,
                     {
@@ -90,21 +112,21 @@ export default function InterviewSessionPage() {
                 inputRef.current?.focus();
             }, delay);
         },
-        []
+        [scheduleTimer]
     );
 
     // Send first question on mount
     useEffect(() => {
-        const timer = setTimeout(() => {
+        if (mockInterviewQuestions.length === 0) return;
+        const timer = scheduleTimer(() => {
             pushAIQuestion(mockInterviewQuestions[0]);
         }, 600);
         return () => clearTimeout(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [pushAIQuestion, scheduleTimer]);
 
     const handleSend = () => {
         const trimmed = input.trim();
-        if (!trimmed || isTyping || isComplete) return;
+        if (!trimmed || isTyping || isComplete || mockInterviewQuestions.length === 0) return;
 
         setMessages((prev) => [
             ...prev,
@@ -116,6 +138,9 @@ export default function InterviewSessionPage() {
             },
         ]);
         setInput("");
+        if (inputRef.current) {
+            inputRef.current.style.height = "auto";
+        }
 
         const nextIndex = currentQIndex + 1;
         if (nextIndex < mockInterviewQuestions.length) {
@@ -123,7 +148,7 @@ export default function InterviewSessionPage() {
             pushAIQuestion(mockInterviewQuestions[nextIndex]);
         } else {
             setIsTyping(true);
-            setTimeout(() => {
+            scheduleTimer(() => {
                 setMessages((prev) => [
                     ...prev,
                     {
@@ -157,6 +182,7 @@ export default function InterviewSessionPage() {
                         <div className="flex items-center gap-3">
                             <Link
                                 href="/interview/setup"
+                                aria-label="Quay lại thiết lập phỏng vấn"
                                 className="w-10 h-10 rounded-full bg-slate-50 dark:bg-white/[0.06] hover:bg-slate-100 dark:hover:bg-white/[0.1] flex items-center justify-center transition-colors"
                             >
                                 <ArrowLeft className="w-5 h-5 text-[#637381] dark:text-[#C4CDD5]" />
@@ -265,7 +291,10 @@ export default function InterviewSessionPage() {
                         <div className="flex items-end gap-3">
                             {currentQuestion?.hint && (
                                 <button
+                                    type="button"
                                     onClick={() => setShowHint(!showHint)}
+                                    aria-label="Xem gợi ý"
+                                    aria-expanded={showHint}
                                     className={cn(
                                         "w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer",
                                         showHint
@@ -303,8 +332,10 @@ export default function InterviewSessionPage() {
                                 />
 
                                 <button
+                                    type="button"
                                     onClick={handleSend}
-                                    disabled={!input.trim() || isTyping}
+                                    aria-label="Gửi câu trả lời"
+                                    disabled={!input.trim() || isTyping || mockInterviewQuestions.length === 0}
                                     className={cn(
                                         "absolute right-2.5 bottom-2 w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer",
                                         input.trim() && !isTyping

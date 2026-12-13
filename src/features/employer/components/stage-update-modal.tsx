@@ -23,7 +23,7 @@ User,
 Video,
 X
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 // ─── Types ───────────────────────────────────────────
 type StageId = "applied" | "interview" | "hired" | "rejected";
@@ -110,6 +110,28 @@ export function StageUpdateModal({
     const isRejection = toStage === "rejected";
     const isHired = toStage === "hired";
 
+    const resetForm = useCallback(() => {
+        setNote("");
+        setScheduleDate("");
+        setScheduleTime("09:00");
+        setScheduleType("online");
+        setScheduleLocation("");
+    }, []);
+
+    const handleClose = useCallback(() => {
+        resetForm();
+        onClose();
+    }, [resetForm, onClose]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") handleClose();
+        };
+        document.addEventListener("keydown", onKeyDown);
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, [isOpen, handleClose]);
+
     const handleConfirm = () => {
         if (!candidate) return;
         onConfirm({
@@ -122,12 +144,7 @@ export function StageUpdateModal({
             scheduleType,
             scheduleLocation,
         });
-        // Reset form
-        setNote("");
-        setScheduleDate("");
-        setScheduleTime("09:00");
-        setScheduleType("online");
-        setScheduleLocation("");
+        resetForm();
     };
 
     if (!candidate) return null;
@@ -141,7 +158,7 @@ export function StageUpdateModal({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        onClick={onClose}
+                        onClick={handleClose}
                         className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50"
                     />
 
@@ -150,13 +167,20 @@ export function StageUpdateModal({
                         initial={{ opacity: 0, scale: 0.95, y: 20 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                        onClick={handleClose}
                         className="fixed inset-0 z-50 flex items-center justify-center p-4"
                     >
-                        <div className="bg-white dark:bg-[#1C252E] rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Chuyển giai đoạn ứng viên"
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-white dark:bg-[#1C252E] rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto"
+                        >
                             {/* Header */}
                             <div className="px-6 py-4 border-b border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] flex items-center justify-between">
                                 <h2 className="text-base font-bold text-[#1C252E] dark:text-white">Chuyển giai đoạn</h2>
-                                <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[rgba(145,158,171,0.08)] dark:hover:bg-white/[0.06] transition-colors cursor-pointer">
+                                <button type="button" aria-label="Đóng" onClick={handleClose} className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[rgba(145,158,171,0.08)] dark:hover:bg-white/[0.06] transition-colors cursor-pointer">
                                     <X className="w-4 h-4 text-[#919EAB]" />
                                 </button>
                             </div>
@@ -322,12 +346,14 @@ export function StageUpdateModal({
                             {/* Footer */}
                             <div className="px-6 py-4 border-t border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] flex items-center justify-end gap-2">
                                 <button
-                                    onClick={onClose}
+                                    type="button"
+                                    onClick={handleClose}
                                     className="px-4 py-2 text-xs font-semibold text-[#637381] dark:text-[#919EAB] bg-white dark:bg-white/[0.04] border border-[rgba(145,158,171,0.2)] dark:border-white/[0.08] rounded-xl hover:bg-[rgba(145,158,171,0.06)] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
                                 >
                                     Huỷ
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={handleConfirm}
                                     className={cn(
                                         "px-5 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer flex items-center gap-1.5",

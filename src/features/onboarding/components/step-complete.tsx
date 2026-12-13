@@ -1,6 +1,7 @@
 "use client";
 
 import { getErrorMessage } from "@/shared/lib/api-error";
+import { withBasePath } from "@/shared/utils/sanitize";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { Button } from "@/shared/components/ui/button";
 import { motion } from "framer-motion";
@@ -80,7 +81,7 @@ export function StepComplete({ preferences }: StepCompleteProps) {
         authCompleteOnboarding();
         // Force a hard navigation to guarantee server reads the updated session cookie
         // and avoids React Context state batching race conditions with usePathname.
-        window.location.href = "/dashboard";
+        window.location.href = withBasePath("/dashboard");
     };
 
     if (isSubmitting) {

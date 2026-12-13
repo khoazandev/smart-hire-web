@@ -39,7 +39,7 @@ export const employerApplicantApi = {
    */
   list: async (params: ApplicantListParams) => {
     const res = await apiClient.get<ApiWrapper<ApplicantListResponse>>(
-      `/employer/jobs/${params.jobId}/applicants`,
+      `/employer/jobs/${encodeURIComponent(params.jobId)}/applicants`,
       {
         params: {
           search: params.search,
@@ -85,7 +85,7 @@ export const employerApplicantApi = {
    */
   getById: async (jobId: string, applicantId: string) => {
     const res = await apiClient.get<ApiWrapper<EmployerApplicant>>(
-      `/employer/jobs/${jobId}/applicants/${applicantId}`
+      `/employer/jobs/${encodeURIComponent(jobId)}/applicants/${encodeURIComponent(applicantId)}`
     );
     if (res.data?.data) {
       res.data.data = {
@@ -104,7 +104,7 @@ export const employerApplicantApi = {
    */
   updateStage: async (jobId: string, applicantId: string, data: UpdateStagePayload) => {
     const res = await apiClient.patch<ApiWrapper<EmployerApplicant>>(
-      `/employer/jobs/${jobId}/applicants/${applicantId}/stage`,
+      `/employer/jobs/${encodeURIComponent(jobId)}/applicants/${encodeURIComponent(applicantId)}/stage`,
       data
     );
     if (res.data?.data) {
@@ -124,7 +124,7 @@ export const employerApplicantApi = {
    */
   addNote: (jobId: string, applicantId: string, text: string) =>
     apiClient.post<ApiWrapper<unknown>>(
-      `/employer/jobs/${jobId}/applicants/${applicantId}/notes`,
+      `/employer/jobs/${encodeURIComponent(jobId)}/applicants/${encodeURIComponent(applicantId)}/notes`,
       { text }
     ),
 
@@ -133,6 +133,6 @@ export const employerApplicantApi = {
    */
   reAnalyze: (jobId: string, applicantId: string) =>
     apiClient.post<ApiWrapper<AIAnalysis>>(
-      `/employer/jobs/${jobId}/applicants/${applicantId}/re-analyze`
+      `/employer/jobs/${encodeURIComponent(jobId)}/applicants/${encodeURIComponent(applicantId)}/re-analyze`
     ),
 };

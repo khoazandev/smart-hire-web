@@ -28,6 +28,7 @@ mapSkillFromApi,
 mapSkillToApi,
 } from "@/features/profile/utils/profile-mapper";
 import { apiClient } from "@/shared/lib/api-client";
+import { getErrorMessage, isApiError } from "@/shared/lib/api-error";
 import { create } from "zustand";
 
 interface ProfileStore {
@@ -108,13 +109,15 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
        * (Same pattern as auth-context.tsx)
        */
 
-      // Profile may 404 for first-time users — handle gracefully
+      // Profile may 404 for first-time users — only ignore 404, rethrow real errors
       let profileData: Partial<CandidateProfile> = {};
       try {
         const profileRes = await profileApi.getProfile();
         profileData = mapProfileFromApi(profileRes.data.data);
-      } catch {
-        // 404 = no profile yet → keep defaults
+      } catch (profileErr) {
+        if (!isApiError(profileErr) || profileErr.status !== 404) {
+          throw profileErr;
+        }
       }
 
       // Fetch sub-sections in parallel
@@ -142,11 +145,8 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
         isLoading: false,
       }));
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Không thể tải hồ sơ.";
+      const message = getErrorMessage(err, "Không thể tải hồ sơ.");
       set({ isLoading: false, error: message });
-      // Keep empty data as fallback
-      set({ profile: emptyProfile });
     }
   },
 
@@ -156,14 +156,10 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       const { profile } = get();
       
       // 1. Save Core User Info (Name, Phone)
-      try {
-        await apiClient.put("/users/me", {
-          fullName: profile.fullName || "",
-          phone: profile.phone || "",
-        });
-      } catch {
-        // User info update failed (non-blocking)
-      }
+      await apiClient.put("/users/me", {
+        fullName: profile.fullName || "",
+        phone: profile.phone || "",
+      });
 
       // 2. Save Candidate Profile Info (Headline, Summary, etc.)
       const payload = mapProfileToApi(profile);

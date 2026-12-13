@@ -98,6 +98,7 @@ export function mapProfileFromApi(
   return {
     id: toStr(res.id),
     fullName: res.fullName,
+    title: res.headline || "",
     headline: res.headline || "",
     email: res.email,
     phone: res.phone || "",
@@ -111,7 +112,7 @@ export function mapProfileFromApi(
     avatarUrl: res.avatarUrl || undefined,
     about: res.summary || "",
     summary: res.summary || undefined,
-    yearsOfExperience: res.yearsOfExperience || undefined,
+    yearsOfExperience: res.yearsOfExperience ?? undefined,
     jobPreference: res.jobPreference ? {
       jobTitles: res.jobPreference.jobTitles || [],
       preferredLocations: res.jobPreference.preferredLocations || [],
@@ -132,7 +133,7 @@ export function mapEducationFromApi(res: EducationResponse): Education {
     id: toStr(res.id),
     degree: res.degree || "",
     institution: res.institution,
-    gpa: res.gpa || undefined,
+    gpa: res.gpa ?? undefined,
     fieldOfStudy: res.fieldOfStudy || "",
     startDate: res.startDate || "",
     endDate: res.endDate || "",
@@ -181,7 +182,7 @@ export function mapProfileToApi(
   profile: Partial<CandidateProfile>
 ): ProfilePayload {
   return {
-    headline: emptyToUndefined(profile.headline),
+    headline: emptyToUndefined(profile.headline || profile.title),
     address: emptyToUndefined(profile.location),
     country: emptyToUndefined(profile.country),
     state: emptyToUndefined(profile.state),

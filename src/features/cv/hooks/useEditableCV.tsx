@@ -57,7 +57,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             className?: string,
             opts?: { multiline?: boolean; as?: React.ElementType; placeholder?: string },
         ): React.ReactNode => {
-            const value = String(dataRef.current.personalInfo[field] ?? "");
+            const value = String(data.personalInfo[field] ?? "");
             if (!editable) return value || null;
             return (
                 <EditableText
@@ -75,7 +75,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.personalInfo, editable, patch],
     );
 
     /* ── Avatar field ─────────────────────────────────────── */
@@ -84,11 +84,11 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             className?: string,
             opts?: { size?: string },
         ): React.ReactNode => {
-            const avatarUrl = dataRef.current.personalInfo.avatarUrl;
+            const avatarUrl = data.personalInfo.avatarUrl;
             return (
                 <EditableAvatar
                     src={avatarUrl}
-                    alt={dataRef.current.personalInfo.fullName || "Avatar"}
+                    alt={data.personalInfo.fullName || "Avatar"}
                     editable={!!editable}
                     onAvatarChange={(dataUrl) =>
                         patch((d) => ({
@@ -104,16 +104,16 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.personalInfo.avatarUrl, data.personalInfo.fullName, editable, patch],
     );
 
     /* ── Summary ─────────────────────────────────────────── */
     const summaryField = useCallback(
         (className?: string): React.ReactNode => {
-            if (!editable) return dataRef.current.summary || null;
+            if (!editable) return data.summary || null;
             return (
                 <EditableText
-                    value={dataRef.current.summary}
+                    value={data.summary}
                     onChange={(v) => patch((d) => ({ ...d, summary: v }))}
                     multiline
                     className={className}
@@ -121,7 +121,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.summary, editable, patch],
     );
 
     /* ── Experience item field ────────────────────────────── */
@@ -132,7 +132,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             className?: string,
             opts?: { multiline?: boolean; as?: React.ElementType },
         ): React.ReactNode => {
-            const exp = dataRef.current.experience[index];
+            const exp = (data.experience ?? [])[index];
             if (!exp) return null;
             const value = String(exp[field] ?? "");
             if (!editable) return value || null;
@@ -141,7 +141,8 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                     value={value}
                     onChange={(v) =>
                         patch((d) => {
-                            const list = [...d.experience];
+                            const list = [...(d.experience ?? [])];
+                            if (!list[index]) return d;
                             list[index] = { ...list[index], [field]: v };
                             return { ...d, experience: list };
                         })
@@ -153,7 +154,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.experience, editable, patch],
     );
 
     /* ── Education item field ─────────────────────────────── */
@@ -163,7 +164,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             field: keyof CVData["education"][number],
             className?: string,
         ): React.ReactNode => {
-            const edu = dataRef.current.education[index];
+            const edu = (data.education ?? [])[index];
             if (!edu) return null;
             const value = String(edu[field] ?? "");
             if (!editable) return value || null;
@@ -172,7 +173,8 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                     value={value}
                     onChange={(v) =>
                         patch((d) => {
-                            const list = [...d.education];
+                            const list = [...(d.education ?? [])];
+                            if (!list[index]) return d;
                             list[index] = { ...list[index], [field]: v };
                             return { ...d, education: list };
                         })
@@ -182,7 +184,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.education, editable, patch],
     );
 
     /* ── Project item field ───────────────────────────────── */
@@ -193,7 +195,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             className?: string,
             opts?: { multiline?: boolean },
         ): React.ReactNode => {
-            const proj = dataRef.current.projects[index];
+            const proj = (data.projects ?? [])[index];
             if (!proj) return null;
             const value = String(proj[field] ?? "");
             if (!editable) return value || null;
@@ -202,7 +204,8 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                     value={value}
                     onChange={(v) =>
                         patch((d) => {
-                            const list = [...d.projects];
+                            const list = [...(d.projects ?? [])];
+                            if (!list[index]) return d;
                             list[index] = { ...list[index], [field]: v };
                             return { ...d, projects: list };
                         })
@@ -213,7 +216,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.projects, editable, patch],
     );
 
     /* ── Certification item field ─────────────────────────── */
@@ -223,7 +226,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             field: keyof CVData["certifications"][number],
             className?: string,
         ): React.ReactNode => {
-            const cert = dataRef.current.certifications[index];
+            const cert = (data.certifications ?? [])[index];
             if (!cert) return null;
             const value = String(cert[field] ?? "");
             if (!editable) return value || null;
@@ -232,7 +235,8 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                     value={value}
                     onChange={(v) =>
                         patch((d) => {
-                            const list = [...d.certifications];
+                            const list = [...(d.certifications ?? [])];
+                            if (!list[index]) return d;
                             list[index] = { ...list[index], [field]: v };
                             return { ...d, certifications: list };
                         })
@@ -242,7 +246,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.certifications, editable, patch],
     );
 
     /* ── Certification item field (ID-based) ────────────────── */
@@ -252,8 +256,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             field: keyof CVData["certifications"][number],
             className?: string,
         ): React.ReactNode => {
-            const idx = dataRef.current.certifications.findIndex((c) => c.id === certId);
-            const cert = dataRef.current.certifications[idx];
+            const cert = (data.certifications ?? []).find((c) => c.id === certId);
             if (!cert) return null;
             const value = String(cert[field] ?? "");
             if (!editable) return value || null;
@@ -262,8 +265,10 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                     value={value}
                     onChange={(v) =>
                         patch((d) => {
-                            const list = [...d.certifications];
-                            list[idx] = { ...list[idx], [field]: v };
+                            const list = [...(d.certifications ?? [])];
+                            const currentIdx = list.findIndex((c) => c.id === certId);
+                            if (currentIdx === -1) return d;
+                            list[currentIdx] = { ...list[currentIdx], [field]: v };
                             return { ...d, certifications: list };
                         })
                     }
@@ -272,7 +277,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.certifications, editable, patch],
     );
 
     /* ── Skill item field (ID-based for filter-safe lookups) ─ */
@@ -282,8 +287,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             field: keyof CVData["skills"][number],
             className?: string,
         ): React.ReactNode => {
-            const idx = dataRef.current.skills.findIndex((s) => s.id === skillId);
-            const skill = dataRef.current.skills[idx];
+            const skill = (data.skills ?? []).find((s) => s.id === skillId);
             if (!skill) return null;
             const value = String(skill[field] ?? "");
             if (!editable) return value || null;
@@ -292,8 +296,10 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                     value={value}
                     onChange={(v) =>
                         patch((d) => {
-                            const list = [...d.skills];
-                            list[idx] = { ...list[idx], [field]: v };
+                            const list = [...(d.skills ?? [])];
+                            const currentIdx = list.findIndex((s) => s.id === skillId);
+                            if (currentIdx === -1) return d;
+                            list[currentIdx] = { ...list[currentIdx], [field]: v };
                             return { ...d, skills: list };
                         })
                     }
@@ -302,7 +308,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.skills, editable, patch],
     );
 
     /* ── Language item field (ID-based) ───────────────────── */
@@ -312,8 +318,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             field: keyof CVData["languages"][number],
             className?: string,
         ): React.ReactNode => {
-            const idx = dataRef.current.languages.findIndex((l) => l.id === langId);
-            const lang = dataRef.current.languages[idx];
+            const lang = (data.languages ?? []).find((l) => l.id === langId);
             if (!lang) return null;
             const value = String(lang[field] ?? "");
             if (!editable) return value || null;
@@ -322,8 +327,10 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                     value={value}
                     onChange={(v) =>
                         patch((d) => {
-                            const list = [...d.languages];
-                            list[idx] = { ...list[idx], [field]: v };
+                            const list = [...(d.languages ?? [])];
+                            const currentIdx = list.findIndex((l) => l.id === langId);
+                            if (currentIdx === -1) return d;
+                            list[currentIdx] = { ...list[currentIdx], [field]: v };
                             return { ...d, languages: list };
                         })
                     }
@@ -332,7 +339,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.languages, editable, patch],
     );
 
     /* ── Award item field ─────────────────────────────────── */
@@ -343,7 +350,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
             className?: string,
             opts?: { multiline?: boolean },
         ): React.ReactNode => {
-            const award = dataRef.current.awards[index];
+            const award = (data.awards ?? [])[index];
             if (!award) return null;
             const value = String(award[field] ?? "");
             if (!editable) return value || null;
@@ -352,7 +359,8 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                     value={value}
                     onChange={(v) =>
                         patch((d) => {
-                            const list = [...d.awards];
+                            const list = [...(d.awards ?? [])];
+                            if (!list[index]) return d;
                             list[index] = { ...list[index], [field]: v };
                             return { ...d, awards: list };
                         })
@@ -363,7 +371,7 @@ export function useEditableCV({ data, editable, onDataChange }: UseEditableCVOpt
                 />
             );
         },
-        [editable, patch],
+        [data.awards, editable, patch],
     );
 
     /* ── Array Helpers (Add, Remove, Move) ────────────────── */

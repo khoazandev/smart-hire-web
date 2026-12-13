@@ -11,7 +11,9 @@ mockApplications
 } from "@/features/jobs/types/mock-applications";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
+import { getImageUrl } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
+import { toSafeHttpUrl, withBasePath } from "@/shared/utils/sanitize";
 import { ApplicationStage,ApplicationStatus } from "@/shared/types/application";
 import { AnimatePresence,motion } from "framer-motion";
 import {
@@ -250,11 +252,20 @@ function ApplicationCard({ application }: { application: Application }) {
                 </button>
                 {application.cvFileUrl && (
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      // Extract ID and redirect to explicit download page
-                      const cvId = application.cvFileUrl?.split('id=')[1] || "cv-1";
-                      window.open(`/applications/cv-download?id=${cvId}`, "_blank");
+                      const rawUrl = application.cvFileUrl!;
+                      if (rawUrl.includes("cv-download")) {
+                        const queryStr = rawUrl.split("?")[1] ?? "";
+                        const cvId = new URLSearchParams(queryStr).get("id") || "cv-1";
+                        window.open(withBasePath(`/applications/cv-download?id=${encodeURIComponent(cvId)}`), "_blank", "noopener,noreferrer");
+                        return;
+                      }
+                      const safeDirectUrl = toSafeHttpUrl(rawUrl) ?? getImageUrl(rawUrl);
+                      if (safeDirectUrl) {
+                        window.open(safeDirectUrl, "_blank", "noopener,noreferrer");
+                      }
                     }}
                     className="px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 flex items-center gap-1.5 bg-[#22c55e]/10 dark:bg-[#22c55e]/20 text-[#22c55e] border-[#22c55e]/30 hover:bg-[#22c55e]/20"
                   >
@@ -303,19 +314,23 @@ function ApplicationCard({ application }: { application: Application }) {
                         Thời lượng: {iv.durationMinutes} phút
                       </div>
                     </div>
-                    {iv.meetingUrl && (
-                      <a
-                        href={iv.meetingUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition-colors shrink-0 shadow-lg shadow-amber-500/30"
-                      >
-                        <Video className="w-4 h-4" />
-                        Vào phỏng vấn
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
+                    {(() => {
+                      const safeMeetingUrl = toSafeHttpUrl(iv.meetingUrl);
+                      if (!safeMeetingUrl) return null;
+                      return (
+                        <a
+                          href={safeMeetingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition-colors shrink-0 shadow-lg shadow-amber-500/30"
+                        >
+                          <Video className="w-4 h-4" />
+                          Vào phỏng vấn
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>

@@ -34,3 +34,32 @@ export interface TemplateProps {
     /** Called when user picks a hidden section to restore via "+" button */
     onRestoreSection?: (section: CVSection) => void;
 }
+
+/**
+ * Normalize a Skill["level"] (string label, 1-5 scale, or 0-100 percent)
+ * into a safe CSS percentage in [0, 100].
+ */
+export function skillLevelToPercent(level: number | string | undefined): number {
+    if (typeof level === "number" && Number.isFinite(level)) {
+        if (level <= 0) return 0;
+        if (level <= 5) return Math.min(100, level * 20);
+        return Math.min(100, level);
+    }
+    switch (String(level ?? "").toLowerCase()) {
+        case "beginner":
+            return 25;
+        case "intermediate":
+            return 50;
+        case "advanced":
+            return 75;
+        case "expert":
+            return 100;
+        default: {
+            const numeric = Number(level);
+            if (Number.isFinite(numeric) && numeric > 0) {
+                return numeric <= 5 ? Math.min(100, numeric * 20) : Math.min(100, numeric);
+            }
+            return 50;
+        }
+    }
+}

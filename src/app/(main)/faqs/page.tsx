@@ -13,9 +13,9 @@ export default function FaqsRoute() {
                 <ParticleBackground showRings={true} />
             </div>
 
-            <main className="flex flex-col items-center w-full relative z-10">
+            <div className="flex flex-col items-center w-full relative z-10">
                 <FaqsPage />
-            </main>
+            </div>
         </div>
     );
 }

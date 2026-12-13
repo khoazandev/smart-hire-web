@@ -13,9 +13,9 @@ export default function AICoverLetterRoute() {
                 <ParticleBackground showRings={true} />
             </div>
 
-            <main className="flex flex-col items-center w-full relative z-10">
+            <div className="flex flex-col items-center w-full relative z-10">
                 <AICoverLetterGeneratorPage />
-            </main>
+            </div>
         </div>
     );
 }

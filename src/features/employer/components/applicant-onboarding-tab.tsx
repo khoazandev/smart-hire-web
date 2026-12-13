@@ -3,6 +3,8 @@
 import { onboardingApi,OnboardingDocumentResponse,VerificationStatus } from "@/features/onboarding/api/onboarding-api";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
+import { useToastHelpers } from "@/shared/components/ui/toast";
+import { getErrorMessage } from "@/shared/lib/api-error";
 import { DocumentType as AppDocumentType } from "@/shared/types/enums";
 import {
 AlertTriangle,
@@ -14,7 +16,7 @@ MessageSquare,
 ShieldCheck,
 XCircle
 } from "lucide-react";
-import { useCallback,useEffect,useState } from "react";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { EmployerApplicant } from "../types/mock-applicants";
 
 interface ApplicantOnboardingTabProps {
@@ -34,24 +36,42 @@ const docTypeLabels: Record<AppDocumentType, string> = {
 export function ApplicantOnboardingTab({ applicant }: ApplicantOnboardingTabProps) {
     const [documents, setDocuments] = useState<OnboardingDocumentResponse[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [rejectingId, setRejectingId] = useState<number | null>(null);
     const [rejectReason, setRejectReason] = useState("");
     const [updatingId, setUpdatingId] = useState<number | null>(null);
+    const reqIdRef = useRef(0);
+    const toast = useToastHelpers();
 
     const fetchDocuments = useCallback(async () => {
+        const reqId = ++reqIdRef.current;
         setIsLoading(true);
+        setLoadError(null);
+        setDocuments([]);
+        setRejectingId(null);
+        setRejectReason("");
         try {
             const res = await onboardingApi.getDocuments(applicant.id);
-            setDocuments(res.data || []);
+            if (reqId === reqIdRef.current) {
+                setDocuments(res.data || []);
+            }
         } catch (error) {
             console.error("Failed to load onboarding documents:", error);
+            if (reqId === reqIdRef.current) {
+                setLoadError(getErrorMessage(error, "Không thể tải hồ sơ nhận việc."));
+            }
         } finally {
-            setIsLoading(false);
+            if (reqId === reqIdRef.current) {
+                setIsLoading(false);
+            }
         }
     }, [applicant.id]);
 
     useEffect(() => {
         fetchDocuments();
+        return () => {
+            reqIdRef.current += 1;
+        };
     }, [fetchDocuments]);
 
     const handleDownload = async (docId: number, typeLabel: string) => {
@@ -63,10 +83,10 @@ export function ApplicantOnboardingTab({ applicant }: ApplicantOnboardingTabProp
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (error) {
             console.error("Failed to download document:", error);
-            alert("Không thể tải file, vui lòng thử lại sau.");
+            toast.error("Tải file thất bại", getErrorMessage(error, "Không thể tải file, vui lòng thử lại sau."));
         }
     };
 
@@ -81,7 +101,7 @@ export function ApplicantOnboardingTab({ applicant }: ApplicantOnboardingTabProp
             }
         } catch (error) {
             console.error("Failed to update status", error);
-            alert("Có lỗi xảy ra khi cập nhật trạng thái");
+            toast.error("Cập nhật thất bại", getErrorMessage(error, "Có lỗi xảy ra khi cập nhật trạng thái."));
         } finally {
             setUpdatingId(null);
         }
@@ -92,6 +112,17 @@ export function ApplicantOnboardingTab({ applicant }: ApplicantOnboardingTabProp
             <div className="flex flex-col items-center justify-center p-12 text-[#919EAB]">
                 <Loader2 className="w-8 h-8 animate-spin mb-4" />
                 <p>Đang tải hồ sơ nhận việc...</p>
+            </div>
+        );
+    }
+
+    if (loadError) {
+        return (
+            <div className="text-center p-8 bg-white dark:bg-[#1C252E] rounded-2xl border border-red-200 dark:border-red-800/40 mt-4 space-y-3">
+                <p className="text-sm font-medium text-red-500">{loadError}</p>
+                <Button size="sm" onClick={() => void fetchDocuments()}>
+                    Thử lại
+                </Button>
             </div>
         );
     }
@@ -110,9 +141,10 @@ export function ApplicantOnboardingTab({ applicant }: ApplicantOnboardingTabProp
         );
     }
 
-    // Các tài liệu onboarding chuyên biệt
+    // Các tài liệu onboarding chuyên biệt (+ OTHER nếu ứng viên có tải lên)
     const onboardingDocTypes: AppDocumentType[] = [
-        "RESUME_STAMPED", "ID_FRONT", "ID_BACK", "MEDICAL_CERT", "DEGREE", "RESIDENCY_CERT"
+        "RESUME_STAMPED", "ID_FRONT", "ID_BACK", "MEDICAL_CERT", "DEGREE", "RESIDENCY_CERT",
+        ...(documents.some((d) => d.documentType === "OTHER") ? (["OTHER"] as AppDocumentType[]) : []),
     ];
     
     // Fill in placeholders
@@ -200,7 +232,7 @@ export function ApplicantOnboardingTab({ applicant }: ApplicantOnboardingTabProp
                                             onChange={e => setRejectReason(e.target.value)}
                                             autoFocus
                                         />
-                                        <Button size="sm" variant="ghost" onClick={() => setRejectingId(null)}>Hủy</Button>
+                                        <Button size="sm" variant="ghost" onClick={() => { setRejectingId(null); setRejectReason(""); }}>Hủy</Button>
                                         <Button 
                                             size="sm" 
                                             className="bg-red-600 hover:bg-red-700 text-white"

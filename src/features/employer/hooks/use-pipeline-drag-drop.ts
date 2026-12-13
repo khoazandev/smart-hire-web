@@ -88,21 +88,6 @@ export function usePipelineDragDrop(initialBoard: BoardState) {
         }
     }, []);
 
-    /** Called when dropping on a stage column */
-    const handleDrop = useCallback(
-        (toStage: StageId) => {
-            const { candidateId, fromStage } = dragState;
-            if (!candidateId || !fromStage || fromStage === toStage) {
-                handleDragEnd();
-                return;
-            }
-            moveCandidate(candidateId, fromStage, toStage);
-            handleDragEnd();
-        },
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [dragState]
-    );
-
     // ─── Move Logic ──────────────────────────────────
 
     /** Move a candidate from one stage to another */
@@ -129,6 +114,20 @@ export function usePipelineDragDrop(initialBoard: BoardState) {
             });
         },
         []
+    );
+
+    /** Called when dropping on a stage column */
+    const handleDrop = useCallback(
+        (toStage: StageId) => {
+            const { candidateId, fromStage } = dragState;
+            if (!candidateId || !fromStage || fromStage === toStage) {
+                handleDragEnd();
+                return;
+            }
+            moveCandidate(candidateId, fromStage, toStage);
+            handleDragEnd();
+        },
+        [dragState, moveCandidate, handleDragEnd]
     );
 
     /** Undo the last move */

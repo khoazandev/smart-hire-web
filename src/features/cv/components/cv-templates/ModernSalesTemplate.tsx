@@ -1,28 +1,20 @@
 "use client";
 
+import { toSafeHttpUrl } from '@/shared/utils/sanitize';
 import { Award,Briefcase,GraduationCap,Languages,Mail,MapPin,Phone,ShieldCheck } from 'lucide-react';
 import { useEditableCV } from '../../hooks/useEditableCV';
 import { CVSection,useSectionLayout } from '../../hooks/useSectionLayout';
 import { formatDateRange } from '../../utils/format-date';
 import { CVSectionWrapper } from '../CVSectionWrapper';
 import { CVItemWrapper } from '../inline-edit/CVItemWrapper';
-import type { TemplateProps } from './template-props';
+import { skillLevelToPercent, type TemplateProps } from './template-props';
 
 export function ModernSalesTemplate({ data, editable, onDataChange, sectionOrder, hiddenSections, showSectionToolbar, onSectionAction }: TemplateProps) {
     const { personalInfo, summary, experience, education, skills, projects, languages, certifications, awards } = data;
     const e = useEditableCV({ data, editable, onDataChange });
     const { isVisible, sectionIndex, totalVisible: _totalVisible } = useSectionLayout(sectionOrder, hiddenSections);
 
-    const getSkillLevel = (level: number | string): number => {
-        if (typeof level === 'number') return level;
-        switch (level) {
-            case 'beginner': return 20;
-            case 'intermediate': return 50;
-            case 'advanced': return 80;
-            case 'expert': return 100;
-            default: return 50;
-        }
-    };
+    const getSkillLevel = skillLevelToPercent;
 
     const sidebarSections: { key: CVSection; visible: boolean }[] = [
         { key: 'summary', visible: isVisible('summary') && !!summary },
@@ -280,14 +272,21 @@ export function ModernSalesTemplate({ data, editable, onDataChange, sectionOrder
                                 <span>{e.personalField('location')}</span>
                             </div>
                         )}
-                        {personalInfo.socials?.map((social) => (
-                            <div key={social.id} className="flex items-center gap-2">
-                                <span className="font-bold text-[10px] w-4 text-center">{social.network === 'LinkedIn' ? 'IN' : social.network[0]}</span>
-                                <a href={`https://${social.url}`} target="_blank" rel="noopener noreferrer" className="hover:underline truncate">
-                                    {social.url}
-                                </a>
-                            </div>
-                        ))}
+                        {personalInfo.socials?.map((social) => {
+                            const safeSocialUrl = toSafeHttpUrl(social.url);
+                            return (
+                                <div key={social.id} className="flex items-center gap-2">
+                                    <span className="font-bold text-[10px] w-4 text-center">{social.network === 'LinkedIn' ? 'IN' : social.network[0]}</span>
+                                    {safeSocialUrl ? (
+                                        <a href={safeSocialUrl} target="_blank" rel="noopener noreferrer" className="hover:underline truncate">
+                                            {social.url}
+                                        </a>
+                                    ) : (
+                                        <span className="truncate">{social.url}</span>
+                                    )}
+                                </div>
+                            );
+                        })}
                     </div>
                 </section>
                 {sortedSidebar.map(s => renderSidebarSection(s.key, sortedSidebar.map(x => x.key)))}

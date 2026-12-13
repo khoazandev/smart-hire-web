@@ -156,6 +156,8 @@ function SkillTagInput({
                     >
                         {skill.name}
                         <button
+                            type="button"
+                            aria-label={`Xóa kỹ năng ${skill.name}`}
                             onClick={() => onRemove(skill.id!)}
                             className="opacity-70 hover:opacity-100 transition-opacity"
                         >
@@ -182,6 +184,8 @@ function SkillTagInput({
                     className="flex-1 px-4 h-11 bg-transparent border border-dashed border-[rgba(145,158,171,0.32)] dark:border-white/[0.08] rounded-xl focus:border-[#22c55e] focus:border-solid focus:ring-1 focus:ring-[#22c55e] focus:outline-none transition-all text-[#1C252E] dark:text-white text-sm placeholder:text-[#919EAB]"
                 />
                 <button
+                    type="button"
+                    aria-label="Thêm kỹ năng"
                     onClick={() => input.trim() && handleAdd(input.trim())}
                     className="px-4 h-11 bg-[rgba(145,158,171,0.04)] dark:bg-white/[0.04] text-[#1C252E] dark:text-white border border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] rounded-xl hover:bg-[rgba(145,158,171,0.08)] transition-colors font-medium text-sm flex items-center justify-center"
                 >
@@ -195,6 +199,7 @@ function SkillTagInput({
                     {filtered.map((s) => (
                         <button
                             key={s}
+                            type="button"
                             onClick={() => handleAdd(s)}
                             className="px-2.5 py-1 bg-[#22c55e]/10 text-[#22c55e] rounded-lg text-xs hover:bg-[#22c55e]/15 transition-colors"
                         >
@@ -345,7 +350,9 @@ function LivePreview({ formData, company }: { formData: Omit<Job, 'id' | 'create
 export function JobFormModal() {
     const { selectedJob, setFormOpen, addJob, updateJob, selectJob } = useJobStore();
     const company = useCompanyStore((state) => state.company);
-    const isEditing = !!selectedJob;
+    const isEditing = !!selectedJob && !selectedJob.id.startsWith("new-clone-");
+    const [submitError, setSubmitError] = React.useState<string | null>(null);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
     const suggestedSkills = [
         ...(company?.techStack || []),
         "Communication",
@@ -362,18 +369,56 @@ export function JobFormModal() {
         ...(selectedJob || {}),
     });
 
-    const handleClose = () => {
+    const handleClose = React.useCallback(() => {
+        if (isSubmitting) return;
         setFormOpen(false);
         selectJob(null);
-    };
+    }, [isSubmitting, setFormOpen, selectJob]);
 
-    const handleSubmit = () => {
-        if (isEditing && selectedJob) {
-            updateJob(selectedJob.id, formData);
-        } else {
-            addJob(formData);
+    React.useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") handleClose();
+        };
+        document.addEventListener("keydown", onKeyDown);
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, [handleClose]);
+
+    const handleSubmit = async () => {
+        if (!formData.title.trim()) {
+            setSubmitError("Vui lòng nhập tiêu đề vị trí.");
+            return;
         }
-        handleClose();
+        if (!formData.description.trim()) {
+            setSubmitError("Vui lòng nhập mô tả công việc.");
+            return;
+        }
+        if (!formData.requirements.trim()) {
+            setSubmitError("Vui lòng nhập yêu cầu ứng viên.");
+            return;
+        }
+        if (
+            formData.salaryMin !== undefined &&
+            formData.salaryMax !== undefined &&
+            formData.salaryMin > formData.salaryMax
+        ) {
+            setSubmitError("Lương tối thiểu không được lớn hơn lương tối đa.");
+            return;
+        }
+        setSubmitError(null);
+        setIsSubmitting(true);
+        try {
+            if (isEditing && selectedJob) {
+                await updateJob(selectedJob.id, formData);
+            } else {
+                await addJob(formData);
+            }
+            setFormOpen(false);
+            selectJob(null);
+        } catch (err) {
+            setSubmitError(err instanceof Error ? err.message : "Không thể lưu tin tuyển dụng. Vui lòng thử lại.");
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const updateField = <K extends keyof typeof formData>(field: K, value: typeof formData[K]) => {
@@ -404,6 +449,9 @@ export function JobFormModal() {
         >
             {/* Split View Container */}
             <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label={isEditing ? "Chỉnh sửa tin tuyển dụng" : "Tạo tin tuyển dụng"}
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
@@ -426,8 +474,11 @@ export function JobFormModal() {
                             </div>
                         </div>
                         <button
+                            type="button"
+                            aria-label="Đóng biểu mẫu"
+                            disabled={isSubmitting}
                             onClick={handleClose}
-                            className="p-2 hover:bg-[rgba(145,158,171,0.08)] rounded-xl transition-colors text-[#637381] dark:text-[#C4CDD5]"
+                            className="p-2 hover:bg-[rgba(145,158,171,0.08)] rounded-xl transition-colors text-[#637381] dark:text-[#C4CDD5] disabled:opacity-50"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -508,7 +559,7 @@ export function JobFormModal() {
                             <FormField
                                 label="Hạn nộp hồ sơ"
                                 value={formData.deadline ? formData.deadline.split('T')[0] : ""}
-                                onChange={(v) => updateField("deadline", v ? new Date(v).toISOString() : undefined)}
+                                onChange={(v) => updateField("deadline", v || undefined)}
                                 type="date"
                                 icon={Calendar}
                             />
@@ -567,22 +618,35 @@ export function JobFormModal() {
                     </div>
 
                     {/* Footer */}
-                    <div className="p-5 border-t border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] bg-white dark:bg-[#1C252E] flex justify-end gap-3 shrink-0">
-                        <button
-                            onClick={handleClose}
-                            className="px-6 h-12 text-[#637381] dark:text-white font-medium hover:bg-[rgba(145,158,171,0.08)] rounded-xl transition-colors"
-                        >
-                            Hủy
-                        </button>
-                        <motion.button
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={handleSubmit}
-                            className="flex items-center gap-2 px-6 h-12 bg-[#1C252E] dark:bg-white text-white dark:text-[#1C252E] rounded-xl font-bold shadow-sm"
-                        >
-                            <Save className="w-4 h-4" />
-                            {isEditing ? "Cập nhật" : "Tạo tin"}
-                        </motion.button>
+                    <div className="p-5 border-t border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] bg-white dark:bg-[#1C252E] flex items-center justify-between gap-3 shrink-0">
+                        <div className="flex-1 min-w-0">
+                            {submitError && (
+                                <p className="text-sm text-red-500 font-medium truncate" role="alert">
+                                    {submitError}
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                            <button
+                                type="button"
+                                onClick={handleClose}
+                                disabled={isSubmitting}
+                                className="px-6 h-12 text-[#637381] dark:text-white font-medium hover:bg-[rgba(145,158,171,0.08)] rounded-xl transition-colors disabled:opacity-50"
+                            >
+                                Hủy
+                            </button>
+                            <motion.button
+                                type="button"
+                                whileHover={isSubmitting ? undefined : { scale: 1.02 }}
+                                whileTap={isSubmitting ? undefined : { scale: 0.98 }}
+                                onClick={handleSubmit}
+                                disabled={isSubmitting}
+                                className="flex items-center gap-2 px-6 h-12 bg-[#1C252E] dark:bg-white text-white dark:text-[#1C252E] rounded-xl font-bold shadow-sm disabled:opacity-50"
+                            >
+                                <Save className="w-4 h-4" />
+                                {isSubmitting ? "Đang lưu..." : isEditing ? "Cập nhật" : "Tạo tin"}
+                            </motion.button>
+                        </div>
                     </div>
                 </div>
 

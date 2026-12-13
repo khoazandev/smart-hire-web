@@ -1,5 +1,6 @@
 "use client";
 
+import { useToastHelpers } from "@/shared/components/ui/toast";
 import { getImageUrl } from "@/shared/lib/api-client";
 import { motion } from "framer-motion";
 import { Camera,Check,Upload } from "lucide-react";
@@ -20,8 +21,8 @@ export function LogoUpload({
 }: LogoUploadProps) {
     const [preview, setPreview] = React.useState<string | null>(null);
     const [isDragging, setIsDragging] = React.useState(false);
-    const [_isHovered, _setIsHovered] = React.useState(false);
     const inputRef = React.useRef<HTMLInputElement>(null);
+    const toast = useToastHelpers();
 
     const sizeClasses = {
         sm: "w-16 h-16",
@@ -35,21 +36,32 @@ export function LogoUpload({
         lg: "w-10 h-10",
     };
 
+    const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+    const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
     const handleFileSelect = (file: File) => {
-        if (file && file.type.startsWith("image/")) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                const dataUrl = reader.result as string;
-                setPreview(dataUrl);
-                // Call with the actual File object to trigger multipart upload
-                onLogoChange?.(file);
-            };
-            reader.readAsDataURL(file);
+        if (!editable) return;
+        if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+            toast.error("Định dạng không hỗ trợ", "Chỉ chấp nhận ảnh PNG, JPG hoặc WEBP.");
+            return;
         }
+        if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
+            toast.error("Ảnh quá lớn", "Kích thước logo tối đa 5MB.");
+            return;
+        }
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const dataUrl = reader.result as string;
+            setPreview(dataUrl);
+            // Call with the actual File object to trigger multipart upload
+            onLogoChange?.(file);
+        };
+        reader.readAsDataURL(file);
     };
 
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
+        if (!editable) return;
         setIsDragging(false);
         const file = e.dataTransfer.files[0];
         if (file) handleFileSelect(file);
@@ -57,6 +69,7 @@ export function LogoUpload({
 
     const handleDragOver = (e: React.DragEvent) => {
         e.preventDefault();
+        if (!editable) return;
         setIsDragging(true);
     };
 
@@ -72,13 +85,8 @@ export function LogoUpload({
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = "";
         if (file) handleFileSelect(file);
-    };
-
-    const _clearLogo = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        setPreview(null);
-        onLogoChange?.(null);
     };
 
     const displayImage = preview ? preview : getImageUrl(currentLogo);
@@ -146,7 +154,7 @@ export function LogoUpload({
             <input
                 ref={inputRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp"
                 onChange={handleInputChange}
                 className="hidden"
             />

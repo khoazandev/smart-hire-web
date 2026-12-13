@@ -26,22 +26,37 @@ export function JobDetailClient() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id) return;
+    const numId = Number(id);
+    if (!id || !Number.isInteger(numId) || numId <= 0) {
+      setError("Mã công việc không hợp lệ.");
+      setLoading(false);
+      return;
+    }
 
+    let cancelled = false;
     const fetchJob = async () => {
       setLoading(true);
       setError(null);
       try {
-        const jobDto = await jobApi.getDetail(Number(id));
-        setJob(mapJobResponseToJob(jobDto));
+        const jobDto = await jobApi.getDetail(numId);
+        if (!cancelled) {
+          setJob(mapJobResponseToJob(jobDto));
+        }
       } catch {
-        setError("Không tìm thấy công việc này hoặc đã xảy ra lỗi.");
+        if (!cancelled) {
+          setError("Không tìm thấy công việc này hoặc đã xảy ra lỗi.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchJob();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   if (loading) {

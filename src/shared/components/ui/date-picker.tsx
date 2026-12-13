@@ -49,8 +49,16 @@ export function DatePicker({
     const selectedYear = valueParts.length > 0 ? parseInt(valueParts[0]) : null;
     const selectedMonth = valueParts.length > 1 ? parseInt(valueParts[1]) - 1 : null;
 
+    // Sync viewYear when external value changes
+    React.useEffect(() => {
+        if (selectedYear !== null && !Number.isNaN(selectedYear)) {
+            setViewYear(selectedYear);
+        }
+    }, [selectedYear]);
+
     // Close on outside click
     React.useEffect(() => {
+        if (!isOpen) return;
         const handleClickOutside = (e: MouseEvent) => {
             if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
                 setIsOpen(false);
@@ -59,7 +67,7 @@ export function DatePicker({
 
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
+    }, [isOpen]);
 
     // Check if month is selectable
     const isMonthDisabled = (year: number, month: number) => {
@@ -69,8 +77,9 @@ export function DatePicker({
         return false;
     };
 
-    const handleMonthSelect = (month: number) => {
-        const dateStr = `${viewYear}-${String(month + 1).padStart(2, "0")}`;
+    const handleMonthSelect = (month: number, year: number = viewYear) => {
+        if (isMonthDisabled(year, month)) return;
+        const dateStr = `${year}-${String(month + 1).padStart(2, "0")}`;
         onChange?.(dateStr);
         setIsOpen(false);
     };
@@ -179,8 +188,12 @@ export function DatePicker({
                             type="button"
                             onClick={() => {
                                 const now = new Date();
-                                setViewYear(now.getFullYear());
-                                handleMonthSelect(now.getMonth());
+                                const nowYear = now.getFullYear();
+                                const nowMonth = now.getMonth();
+                                setViewYear(nowYear);
+                                if (!isMonthDisabled(nowYear, nowMonth)) {
+                                    handleMonthSelect(nowMonth, nowYear);
+                                }
                             }}
                             className="text-xs text-[#22c55e] dark:text-[#22c55e] hover:underline"
                         >

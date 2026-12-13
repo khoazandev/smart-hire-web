@@ -27,7 +27,10 @@ const fallbackData = [
 ];
 
 export function ActivityChart({ weeklyActivity }: ActivityChartProps) {
-    const data = useMemo(() => weeklyActivity || fallbackData, [weeklyActivity]);
+    const data = useMemo(
+        () => (weeklyActivity && weeklyActivity.length > 0 ? weeklyActivity : fallbackData),
+        [weeklyActivity]
+    );
 
     return (
         <div className="bg-white dark:bg-[#1C252E] rounded-2xl border border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] p-6 h-full flex flex-col">

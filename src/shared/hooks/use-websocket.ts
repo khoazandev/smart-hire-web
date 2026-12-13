@@ -32,12 +32,19 @@ interface UseWebSocketOptions {
 export function useWebSocket(options: UseWebSocketOptions = {}) {
   const { user, isAuthenticated } = useAuth();
   const clientRef = useRef<Client | null>(null);
-  const { addRealtimeNotification, fetchUnreadCount } =
-    useNotificationStore();
+  const onEventRef = useRef(options.onEvent);
+  const addRealtimeNotification = useNotificationStore((s) => s.addRealtimeNotification);
+  const fetchUnreadCount = useNotificationStore((s) => s.fetchUnreadCount);
 
   useEffect(() => {
-    // Only connect when authenticated
-    if (!isAuthenticated || !user) return;
+    onEventRef.current = options.onEvent;
+  }, [options.onEvent]);
+
+  const userId = user?.id;
+
+  useEffect(() => {
+    // Only connect when authenticated and not in offline mock mode
+    if (!isAuthenticated || !userId || process.env.NEXT_PUBLIC_ENABLE_MOCK === "true") return;
 
     const token = tokenStorage.getAccessToken();
     if (!token) return;
@@ -47,7 +54,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
 
     client.onConnect = () => {
       if (process.env.NODE_ENV === 'development') {
-        console.info("[WebSocket] Connected as user:", user.id);
+        console.info("[WebSocket] Connected as user:", userId);
       }
 
       // Subscribe to personal notification queue.
@@ -57,10 +64,12 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
         "/user/queue/notifications",
         (message: IMessage) => {
           try {
-            const event: RealtimeEvent = JSON.parse(message.body);
+            const parsed: unknown = JSON.parse(message.body);
+            if (!parsed || typeof parsed !== "object") return;
+            const event = parsed as RealtimeEvent;
 
             // Handle NEW_NOTIFICATION events → add to store
-            if (event.type === EventType.NEW_NOTIFICATION) {
+            if (event.type === EventType.NEW_NOTIFICATION && event.payload && typeof event.payload === "object") {
               const notif = event.payload as NotificationDto;
               addRealtimeNotification(notif);
             } else {
@@ -69,8 +78,8 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
               fetchUnreadCount();
             }
 
-            // Fire custom callback
-            options.onEvent?.(event);
+            // Fire custom callback via ref (avoids stale closure)
+            onEventRef.current?.(event);
           } catch (err) {
             console.error("[WebSocket] Error parsing message:", err);
           }
@@ -91,11 +100,11 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
 
     // Cleanup on unmount or auth change
     return () => {
-      if (clientRef.current?.active) {
-        clientRef.current.deactivate();
-        clientRef.current = null;
+      const current = clientRef.current;
+      clientRef.current = null;
+      if (current) {
+        void current.deactivate().catch(() => {});
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, userId, addRealtimeNotification, fetchUnreadCount]);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/shared/utils/sanitize";
 import { motion } from "framer-motion";
 import { CheckCheck,Layers,Search } from "lucide-react";
 
@@ -85,7 +86,7 @@ export function HighlightFeaturesSection() {
                                         <div className="w-2 h-2 rounded-full bg-green-400/60" />
                                     </div>
                                     <img
-                                        src={item.imageSrc}
+                                        src={withBasePath(item.imageSrc)}
                                         alt={item.imageAlt}
                                         className="w-full h-auto object-cover pt-7 transition-transform duration-500 group-hover:scale-[1.02]"
                                         loading="lazy"

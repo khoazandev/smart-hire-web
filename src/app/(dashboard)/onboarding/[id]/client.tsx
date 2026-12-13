@@ -4,11 +4,31 @@ import { onboardingApi,OnboardingDocumentResponse } from "@/features/onboarding/
 import { getErrorMessage } from "@/shared/lib/api-error";
 import { cn } from "@/shared/lib/utils";
 import { DocumentType } from "@/shared/types/enums";
+import { validateFile, type FileValidationRule } from "@/shared/utils/file-validation";
 import { motion } from "framer-motion";
 import { AlertCircle,ArrowLeft,FileType,Loader2,UploadCloud } from "lucide-react";
 import Link from "next/link";
-import { useParams,useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useCallback,useEffect,useState } from "react";
+
+const ONBOARDING_DOC_RULES: FileValidationRule = {
+  maxSizeMB: 10,
+  allowedTypes: [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+  ],
+  allowedExtensions: ["pdf", "doc", "docx", "jpg", "jpeg", "png", "webp"],
+};
+
+const ONBOARDING_IMAGE_RULES: FileValidationRule = {
+  maxSizeMB: 10,
+  allowedTypes: ["image/jpeg", "image/png", "image/webp"],
+  allowedExtensions: ["jpg", "jpeg", "png", "webp"],
+};
 
 // Mapping các giấy tờ với tiêu đề và thông điệp hướng dẫn rõ ràng
 const REQUIRED_DOCS = [
@@ -40,7 +60,7 @@ const REQUIRED_DOCS = [
     type: "MEDICAL_CERT" as DocumentType,
     title: "4. Giấy khám sức khỏe (Mẫu A3)",
     desc: "Cấp bởi bệnh viện tuyến huyện trở lên, còn hạn trong vòng 6 tháng.",
-    accept: ".pdf,image/*",
+    accept: ".pdf,image/jpeg,image/png,image/webp",
     aiVerified: false,
     color: "green",
   },
@@ -48,7 +68,7 @@ const REQUIRED_DOCS = [
     type: "DEGREE" as DocumentType,
     title: "5. Bằng cấp, Chứng chỉ",
     desc: "Bản photo công chứng bằng Đại học / Cao đẳng và các chứng chỉ liên quan.",
-    accept: ".pdf,image/*",
+    accept: ".pdf,image/jpeg,image/png,image/webp",
     aiVerified: false,
     color: "blue",
   },
@@ -56,7 +76,7 @@ const REQUIRED_DOCS = [
     type: "RESIDENCY_CERT" as DocumentType,
     title: "6. Xác nhận cư trú (Mẫu CT07)",
     desc: "In từ ứng dụng VNeID hoặc làm tại Công an phường/xã.",
-    accept: ".pdf,.doc,.docx,image/*",
+    accept: ".pdf,.doc,.docx,image/jpeg,image/png,image/webp",
     aiVerified: false,
     color: "rose",
   },
@@ -64,34 +84,50 @@ const REQUIRED_DOCS = [
 
 export function OnboardingClient() {
   const params = useParams();
-  const _router = useRouter();
   const applicationId = Number(params.id);
+  const isValidAppId = Number.isInteger(applicationId) && applicationId > 0;
 
   const [documents, setDocuments] = useState<OnboardingDocumentResponse[]>([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   
   const [uploadingState, setUploadingState] = useState<Record<string, boolean>>({});
   const [errorState, setErrorState] = useState<Record<string, string | null>>({});
 
   const fetchDocs = useCallback(async () => {
+    if (!isValidAppId) {
+      setLoadError("Mã hồ sơ ứng tuyển không hợp lệ.");
+      setLoadingInitial(false);
+      return;
+    }
     try {
       setLoadingInitial(true);
+      setLoadError(null);
       const res = await onboardingApi.getDocuments(applicationId);
       if (res.success && res.data) {
         setDocuments(res.data);
       }
     } catch (err: unknown) {
       console.error("Failed to fetch documents:", err);
+      setLoadError(getErrorMessage(err, "Không thể tải danh sách hồ sơ nhận việc."));
     } finally {
       setLoadingInitial(false);
     }
-  }, [applicationId]);
+  }, [applicationId, isValidAppId]);
 
   useEffect(() => {
     fetchDocs();
   }, [fetchDocs]);
 
   const handleFileUpload = async (file: File, docType: DocumentType) => {
+    if (!isValidAppId) return;
+    const rule = docType === "ID_FRONT" || docType === "ID_BACK" ? ONBOARDING_IMAGE_RULES : ONBOARDING_DOC_RULES;
+    const validation = validateFile(file, rule);
+    if (!validation.valid) {
+      setErrorState((prev) => ({ ...prev, [docType]: validation.errors[0] }));
+      return;
+    }
+
     try {
       setUploadingState((prev) => ({ ...prev, [docType]: true }));
       setErrorState((prev) => ({ ...prev, [docType]: null }));
@@ -164,6 +200,21 @@ export function OnboardingClient() {
           </div>
         </div>
 
+        {loadError && (
+          <div className="mb-8 p-5 rounded-2xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p className="text-sm font-semibold text-red-600 dark:text-red-400">{loadError}</p>
+            {isValidAppId && (
+              <button
+                type="button"
+                onClick={() => void fetchDocs()}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
+              >
+                Thử lại
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative">
           {REQUIRED_DOCS.map((doc, idx) => {
             const uploadedDoc = getDocStatus(doc.type);
@@ -215,6 +266,7 @@ export function OnboardingClient() {
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
+                          e.target.value = "";
                           if (f) handleFileUpload(f, doc.type);
                         }}
                       />
@@ -228,6 +280,26 @@ export function OnboardingClient() {
                     </div>
                   )}
                 </div>
+
+                {uploadedDoc && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                    <span
+                      className={cn(
+                        "px-2.5 py-1 rounded-full",
+                        uploadedDoc.status === "VERIFIED" && "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
+                        uploadedDoc.status === "REJECTED" && "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
+                        uploadedDoc.status === "PENDING" && "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+                      )}
+                    >
+                      {uploadedDoc.status === "VERIFIED" ? "Đã xác minh" : uploadedDoc.status === "REJECTED" ? "Bị từ chối" : "Đang chờ duyệt"}
+                    </span>
+                    {uploadedDoc.aiFeedback && (
+                      <p className="w-full text-xs text-[#637381] dark:text-[#919EAB] mt-1">
+                        {uploadedDoc.aiFeedback}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {errorText && (
                   <p className="mt-3 text-sm text-red-500 font-semibold">{errorText}</p>

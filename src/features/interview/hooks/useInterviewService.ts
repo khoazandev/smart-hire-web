@@ -8,7 +8,8 @@
 
 "use client";
 
-import { useCallback,useEffect,useState } from "react";
+import { getErrorMessage } from "@/shared/lib/api-error";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { interviewService } from "../api/interviewService";
 import type {
 CreateInterviewRequest,
@@ -31,22 +32,31 @@ interface AsyncState<T> {
 export function useMyInterviews() {
     const [state, setState] = useState<AsyncState<InterviewResponse[]>>({
         data: null,
-        isLoading: false,
+        isLoading: true,
         error: null,
     });
+    const mountedRef = useRef(true);
 
     const fetch = useCallback(async () => {
         setState((s) => ({ ...s, isLoading: true, error: null }));
         try {
             const data = await interviewService.getMy();
-            setState({ data, isLoading: false, error: null });
+            if (mountedRef.current) {
+                setState({ data, isLoading: false, error: null });
+            }
         } catch (err) {
-            setState({ data: null, isLoading: false, error: (err as Error).message });
+            if (mountedRef.current) {
+                setState({ data: null, isLoading: false, error: getErrorMessage(err) });
+            }
         }
     }, []);
 
     useEffect(() => {
+        mountedRef.current = true;
         fetch();
+        return () => {
+            mountedRef.current = false;
+        };
     }, [fetch]);
 
     return { ...state, refetch: fetch };
@@ -59,20 +69,32 @@ export function useInterviewsByApplication(applicationId: number | null) {
         isLoading: false,
         error: null,
     });
+    const reqIdRef = useRef(0);
 
     const fetch = useCallback(async () => {
-        if (!applicationId) return;
+        if (!applicationId) {
+            setState({ data: null, isLoading: false, error: null });
+            return;
+        }
+        const reqId = ++reqIdRef.current;
         setState((s) => ({ ...s, isLoading: true, error: null }));
         try {
             const data = await interviewService.getByApplication(applicationId);
-            setState({ data, isLoading: false, error: null });
+            if (reqId === reqIdRef.current) {
+                setState({ data, isLoading: false, error: null });
+            }
         } catch (err) {
-            setState({ data: null, isLoading: false, error: (err as Error).message });
+            if (reqId === reqIdRef.current) {
+                setState({ data: null, isLoading: false, error: getErrorMessage(err) });
+            }
         }
     }, [applicationId]);
 
     useEffect(() => {
         fetch();
+        return () => {
+            reqIdRef.current += 1;
+        };
     }, [fetch]);
 
     return { ...state, refetch: fetch };
@@ -93,7 +115,7 @@ export function useCreateInterview() {
             setIsLoading(false);
             return result;
         } catch (err) {
-            const message = (err as Error).message;
+            const message = getErrorMessage(err);
             setError(message);
             setIsLoading(false);
             throw err;
@@ -116,7 +138,7 @@ export function useUpdateInterview() {
             setIsLoading(false);
             return result;
         } catch (err) {
-            const message = (err as Error).message;
+            const message = getErrorMessage(err);
             setError(message);
             setIsLoading(false);
             throw err;
@@ -139,7 +161,7 @@ export function useChangeInterviewStatus() {
             setIsLoading(false);
             return result;
         } catch (err) {
-            const message = (err as Error).message;
+            const message = getErrorMessage(err);
             setError(message);
             setIsLoading(false);
             throw err;
@@ -161,7 +183,7 @@ export function useDeleteInterview() {
             await interviewService.delete(id);
             setIsLoading(false);
         } catch (err) {
-            const message = (err as Error).message;
+            const message = getErrorMessage(err);
             setError(message);
             setIsLoading(false);
             throw err;

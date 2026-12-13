@@ -3,6 +3,8 @@
 import { PageSection } from "@/shared/components/layout/page-section";
 import { AvatarInitials } from "@/shared/components/ui/avatar-initials";
 import { ScoreBadge } from "@/shared/components/ui/status-badge";
+import { useToastHelpers } from "@/shared/components/ui/toast";
+import { getErrorMessage } from "@/shared/lib/api-error";
 import { cn } from "@/shared/utils/cn";
 import { AnimatePresence,motion } from "framer-motion";
 import {
@@ -143,10 +145,12 @@ function CandidateCard({
     const canMoveRight = stageIndex < stages.length - 1;
 
     const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.button !== 0) return;
         if ((e.target as HTMLElement).closest("button")) return;
+        if (!cardRef.current) return;
         e.preventDefault();
 
-        const rect = cardRef.current!.getBoundingClientRect();
+        const rect = cardRef.current.getBoundingClientRect();
         onDragStarted({
             candidateId: candidate.id,
             fromStage: stageId,
@@ -252,62 +256,79 @@ function CandidateCard({
 export default function PipelineBoardPage() {
     const [boardData, setBoardData] = useState<Record<StageId, PipelineCandidate[]>>(emptyBoard);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [search, setSearch] = useState("");
     const [positionFilter, setPositionFilter] = useState("all");
     const [dragState, setDragState] = useState<DragState | null>(null);
     const [dragOverStage, setDragOverStage] = useState<StageId | null>(null);
     const columnRefs = useRef<Partial<Record<StageId, HTMLDivElement>>>({});
+    const toast = useToastHelpers();
 
     // ─── Interview Modal State ─────────────────────
     const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isConfirming, setIsConfirming] = useState(false);
 
-    useEffect(() => {
-        const fetchBoard = async () => {
-            setIsLoading(true);
-            try {
-                const res = await employerApplicantApi.getAll();
-                const data = res.data.data || [];
-                
-                const grouped: Record<StageId, PipelineCandidate[]> = {
-                    APPLIED: [], INTERVIEW: [], HIRED: [], REJECTED: [],
-                };
-                
-                data.forEach((app: EmployerApplicant) => {
-                    const stage = (app.status || app.stage || "APPLIED") as StageId;
-                    
-                    const appliedDate = new Date(app.appliedAt || new Date());
-                    const diffTime = Math.abs(new Date().getTime() - appliedDate.getTime());
-                    const days = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    const loadBoard = useCallback(async (isCancelled?: () => boolean) => {
+        setIsLoading(true);
+        setLoadError(null);
+        try {
+            const res = await employerApplicantApi.getAll();
+            if (isCancelled?.()) return;
+            const data = res.data.data || [];
 
-                    const candidate: PipelineCandidate = {
-                        id: String(app.id),
-                        jobId: String(app.jobId),
-                        name: app.name || app.fullName || "Unknown",
-                        avatar: app.name ? app.name.slice(0, 2).toUpperCase() : "?",
-                        email: app.email,
-                        position: app.jobTitle || "Vị trí",
-                        aiScore: app.aiAnalysis?.matchScore || 0,
-                        appliedDate: appliedDate.toLocaleDateString('vi-VN'),
-                        daysInStage: days,
-                        tags: app.skills || [],
-                        onboardingProgress: app.onboardingProgress
-                    };
-                    
-                    if (grouped[stage]) {
-                        grouped[stage].push(candidate);
-                    }
-                });
-                setBoardData(grouped);
-            } catch (err) {
-                console.error("Failed to load pipeline data:", err);
-            } finally {
+            const grouped: Record<StageId, PipelineCandidate[]> = {
+                APPLIED: [], INTERVIEW: [], HIRED: [], REJECTED: [],
+            };
+
+            data.forEach((app: EmployerApplicant) => {
+                const rawStage = String(app.status || app.stage || "APPLIED").toUpperCase();
+                const stage: StageId =
+                    rawStage === "SCREENING" ? "APPLIED"
+                    : rawStage === "OFFER" ? "INTERVIEW"
+                    : (rawStage in grouped ? (rawStage as StageId) : "APPLIED");
+
+                const parsedDate = new Date(app.appliedAt || new Date());
+                const appliedDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+                const diffTime = Math.abs(Date.now() - appliedDate.getTime());
+                const days = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+                const displayName = app.name || app.fullName || "Unknown";
+                const candidate: PipelineCandidate = {
+                    id: String(app.id),
+                    jobId: String(app.jobId),
+                    name: displayName,
+                    avatar: displayName.slice(0, 2).toUpperCase(),
+                    email: app.email,
+                    position: app.jobTitle || "Vị trí",
+                    aiScore: app.aiAnalysis?.matchScore || 0,
+                    appliedDate: appliedDate.toLocaleDateString('vi-VN'),
+                    daysInStage: days,
+                    tags: app.skills || [],
+                    onboardingProgress: app.onboardingProgress
+                };
+
+                grouped[stage].push(candidate);
+            });
+            setBoardData(grouped);
+        } catch (err) {
+            if (!isCancelled?.()) {
+                setLoadError(getErrorMessage(err, "Không thể tải dữ liệu pipeline tuyển dụng."));
+            }
+        } finally {
+            if (!isCancelled?.()) {
                 setIsLoading(false);
             }
-        };
-        fetchBoard();
+        }
     }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        loadBoard(() => cancelled);
+        return () => {
+            cancelled = true;
+        };
+    }, [loadBoard]);
 
     /**
      * Request a move — always goes through the confirmation modal.
@@ -352,14 +373,13 @@ export default function PipelineBoardPage() {
             });
             stageUpdateOk = true;
         } catch (err) {
-            console.error("updateStage failed:", err);
             // Rollback optimistic update
             setBoardData((prev) => ({
                 ...prev,
                 [from]: [...prev[from], { ...candidate }],
                 [to]: prev[to].filter((c) => c.id !== candidateId),
             }));
-            alert("Lỗi khi cập nhật trạng thái. Vui lòng thử lại.");
+            toast.error("Cập nhật trạng thái thất bại", getErrorMessage(err, "Vui lòng thử lại."));
             setIsConfirming(false);
             return;
         }
@@ -371,31 +391,15 @@ export default function PipelineBoardPage() {
 
                 let meetingUrl: string | undefined;
                 if (data.scheduleType === "online") {
-                    // Call Next.js API route → Google Calendar API → real Meet link
-                    const scheduledAt = `${data.scheduleDate}T${data.scheduleTime}:00`;
-                    const meetRes = await fetch("/api/interview/create-meet", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            title: `Phỏng vấn — ${candidate.position} — ${candidate.name}`,
-                            scheduledAt,
-                            durationMinutes: 60,
-                        }),
-                    });
-                    if (meetRes.ok) {
-                        const { meetUrl } = await meetRes.json();
-                        meetingUrl = meetUrl;
-                    } else {
-                        // Fallback to Jitsi Meet if Google Calendar API fails
-                        const roomId = "SmartHire-" + Math.random().toString(36).substring(2, 7).toUpperCase()
-                            + "-" + Math.random().toString(36).substring(2, 7).toUpperCase();
-                        meetingUrl = `https://meet.jit.si/${roomId}`;
-                        console.warn("Google Calendar API failed, falling back to Jitsi Meet");
-                    }
-                } else if (data.scheduleType === "onsite" && data.scheduleLocation) {
-                    meetingUrl = data.scheduleLocation;
+                    const roomToken = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                        ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+                        : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+                    meetingUrl = `https://meet.jit.si/SmartHire-${roomToken}`;
                 }
-                // phone → meetingUrl is undefined → backend handles as phone type
+                const onsiteNote = data.scheduleType === "onsite" && data.scheduleLocation
+                    ? `Địa điểm phỏng vấn: ${data.scheduleLocation}${data.note ? `\n${data.note}` : ""}`
+                    : (data.note || undefined);
+                // phone / onsite → keep meetingUrl undefined so street addresses aren't rendered as clickable links
 
                 await interviewService.create({
                     applicationId: Number(candidateId),
@@ -403,26 +407,38 @@ export default function PipelineBoardPage() {
                     scheduledAt,
                     durationMinutes: 60,
                     meetingUrl,
-                    note: data.note || undefined,
+                    note: onsiteNote,
                 });
             } catch (err) {
-                console.error("createInterview (email) failed:", err);
                 // Stage update already succeeded — just warn, don't rollback
-                alert("Trạng thái đã được cập nhật, nhưng không thể tạo lịch phỏng vấn / gửi email. Vui lòng tạo lại lịch thủ công.");
+                toast.warning(
+                    "Chưa tạo được lịch phỏng vấn",
+                    getErrorMessage(err, "Trạng thái đã được cập nhật, vui lòng tạo lại lịch phỏng vấn thủ công.")
+                );
             }
         }
 
         setIsConfirming(false);
-    }, [pendingMove]);
+    }, [pendingMove, toast]);
 
     const handleModalClose = useCallback(() => {
         setIsModalOpen(false);
         setPendingMove(null);
     }, []);
 
-    // Global mouse move & up listeners for drag-and-drop
+    // Global mouse move & up listeners for drag-and-drop (ref-backed to avoid listener churn)
+    const dragActive = !!dragState;
+    const dragInfoRef = useRef<{ candidateId: string; fromStage: StageId } | null>(null);
+    const dragOverRef = useRef<StageId | null>(null);
+
     useEffect(() => {
-        if (!dragState) return;
+        dragInfoRef.current = dragState
+            ? { candidateId: dragState.candidateId, fromStage: dragState.fromStage }
+            : null;
+    }, [dragState]);
+
+    useEffect(() => {
+        if (!dragActive) return;
 
         const onMouseMove = (e: MouseEvent) => {
             setDragState((prev) => prev ? { ...prev, x: e.clientX, y: e.clientY } : null);
@@ -437,28 +453,45 @@ export default function PipelineBoardPage() {
                     break;
                 }
             }
+            dragOverRef.current = found;
             setDragOverStage(found);
         };
 
         const onMouseUp = () => {
-            if (dragState && dragOverStage && dragOverStage !== dragState.fromStage) {
-                // Open modal instead of calling API directly
-                requestMove(dragState.candidateId, dragState.fromStage, dragOverStage);
+            const info = dragInfoRef.current;
+            const target = dragOverRef.current;
+            if (info && target && target !== info.fromStage) {
+                requestMove(info.candidateId, info.fromStage, target);
             }
+            dragOverRef.current = null;
             setDragState(null);
             setDragOverStage(null);
         };
 
+        const cancelDrag = () => {
+            dragOverRef.current = null;
+            setDragState(null);
+            setDragOverStage(null);
+        };
+
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") cancelDrag();
+        };
+
         window.addEventListener("mousemove", onMouseMove);
         window.addEventListener("mouseup", onMouseUp);
+        window.addEventListener("blur", cancelDrag);
+        window.addEventListener("keydown", onKeyDown);
         document.body.style.userSelect = "none";
 
         return () => {
             window.removeEventListener("mousemove", onMouseMove);
             window.removeEventListener("mouseup", onMouseUp);
+            window.removeEventListener("blur", cancelDrag);
+            window.removeEventListener("keydown", onKeyDown);
             document.body.style.userSelect = "";
         };
-    }, [dragState, dragOverStage, requestMove]);
+    }, [dragActive, requestMove]);
 
     const allPositions = useMemo(() => {
         const set = new Set<string>();
@@ -562,6 +595,20 @@ export default function PipelineBoardPage() {
                     </div>
                 </div>
             </motion.div>
+
+            {/* Load Error Banner */}
+            {loadError && (
+                <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+                    <span>{loadError}</span>
+                    <button
+                        type="button"
+                        onClick={() => loadBoard()}
+                        className="px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors shrink-0"
+                    >
+                        Thử lại
+                    </button>
+                </div>
+            )}
 
             {/* Kanban Board */}
             <motion.div

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useEffect,useState } from "react";
+import { useEffect,useRef,useState } from "react";
 import { useProfileStore } from "../stores/profile-store";
 import { FormField,FormSelect,SaveButton,SectionCard } from "./profile-form-fields";
 
@@ -34,9 +34,11 @@ export function ProfileTabPersonal() {
     const [ho, ten] = splitName(profile.fullName);
     const [firstName, setFirstName] = useState(ho);  // Họ đệm
     const [lastName, setLastName] = useState(ten);    // Tên
+    const lastEmittedNameRef = useRef<string | null>(null);
 
-    // Re-sync when profile.fullName changes externally (e.g. after fetch)
+    // Re-sync only when profile.fullName changes externally (e.g. after fetch), not from local typing
     useEffect(() => {
+        if (lastEmittedNameRef.current === profile.fullName) return;
         const [h, t] = splitName(profile.fullName);
         setFirstName(h);
         setLastName(t);
@@ -44,6 +46,7 @@ export function ProfileTabPersonal() {
 
     const updateName = (newFirst: string, newLast: string) => {
         const combined = [newFirst, newLast].filter(Boolean).join(" ").trim();
+        lastEmittedNameRef.current = combined;
         setProfile({ ...profile, fullName: combined });
     };
 
@@ -82,7 +85,7 @@ export function ProfileTabPersonal() {
                             }}
                         />
                         <FormField label="Số điện thoại" value={profile.phone} type="tel" onChange={(v) => update("phone", v)} />
-                        <FormField label="Email" value={profile.email} type="email" onChange={(v) => update("email", v)} />
+                        <FormField label="Email" value={profile.email} type="email" disabled />
                         <FormField label="LinkedIn" value={profile.linkedIn} onChange={(v) => update("linkedIn", v)} />
                         <FormField label="Website cá nhân" value={profile.website} onChange={(v) => update("website", v)} />
                         <FormSelect label="Quốc gia" value={profile.country} options={["Việt Nam", "United States", "Japan", "Singapore", "South Korea", "Australia"]} onChange={(v) => update("country", v)} />

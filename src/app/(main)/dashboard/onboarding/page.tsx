@@ -35,7 +35,7 @@ export default function OnboardingPage() {
                         onNext={handleNext}
                         onBack={handleBack}
                         selectedRole={preferences.role}
-                        onSelectRole={(role) => setPreferences({ ...preferences, role })}
+                        onSelectRole={(role) => setPreferences((prev) => ({ ...prev, role }))}
                     />
                 )}
                 {currentStep === 2 && (
@@ -44,16 +44,16 @@ export default function OnboardingPage() {
                         onNext={handleNext}
                         onBack={handleBack}
                         selectedExperience={preferences.experience}
-                        onSelectExperience={(exp) => setPreferences({ ...preferences, experience: exp })}
+                        onSelectExperience={(exp) => setPreferences((prev) => ({ ...prev, experience: exp }))}
                     />
                 )}
                 {currentStep === 3 && (
                     <StepActivation
                         key="activation"
                         onNext={(method, data) => {
-                            setPreferences({ ...preferences, activationMethod: method, cvData: data || null });
-                            if (method === "manual") {
-                                setCurrentStep(5); // Skip verify, go to complete
+                            setPreferences((prev) => ({ ...prev, activationMethod: method, cvData: data || null }));
+                            if (method === "manual" || !data) {
+                                setCurrentStep(5); // Skip verify if manual or no parsed CV data
                             } else {
                                 handleNext(); // Go to verify (step 4)
                             }
@@ -66,7 +66,7 @@ export default function OnboardingPage() {
                         key="verify"
                         cvData={preferences.cvData}
                         onNext={(data) => {
-                            setPreferences({ ...preferences, cvData: data });
+                            setPreferences((prev) => ({ ...prev, cvData: data }));
                             setCurrentStep(5);
                         }}
                         onBack={() => setCurrentStep(3)}

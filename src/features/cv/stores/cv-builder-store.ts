@@ -190,7 +190,7 @@ export const useCVBuilderStore = create<CVBuilderState>()(
         /* ── Section item CRUD ── */
         updateSectionItem: (section, itemId, patch) =>
             set((s) => {
-                const list = s.cvData[section] as { id: string }[];
+                const list = (s.cvData[section] ?? []) as { id: string }[];
                 const idx = list.findIndex((item) => item.id === itemId);
                 if (idx === -1) return s;
                 const updated = [...list];
@@ -202,7 +202,7 @@ export const useCVBuilderStore = create<CVBuilderState>()(
             set((s) => ({
                 cvData: {
                     ...s.cvData,
-                    [section]: [...(s.cvData[section] as unknown[]), item],
+                    [section]: [...((s.cvData[section] ?? []) as unknown[]), item],
                 },
                 isDirty: true,
             })),
@@ -211,7 +211,7 @@ export const useCVBuilderStore = create<CVBuilderState>()(
             set((s) => ({
                 cvData: {
                     ...s.cvData,
-                    [section]: (s.cvData[section] as { id: string }[]).filter(
+                    [section]: ((s.cvData[section] ?? []) as { id: string }[]).filter(
                         (item) => item.id !== itemId,
                     ),
                 },
@@ -220,7 +220,7 @@ export const useCVBuilderStore = create<CVBuilderState>()(
 
         reorderSection: (section, orderedIds) =>
             set((s) => {
-                const list = s.cvData[section] as { id: string }[];
+                const list = (s.cvData[section] ?? []) as { id: string }[];
                 const idMap = new Map(list.map((item) => [item.id, item]));
                 const reordered = orderedIds.map((id) => idMap.get(id)).filter(Boolean);
                 return { cvData: { ...s.cvData, [section]: reordered }, isDirty: true };
@@ -289,20 +289,16 @@ export const useCVBuilderStore = create<CVBuilderState>()(
         saveToStorage: () => {
             if (typeof window === "undefined") return;
             const { selectedTemplateId, cvData, cvName, designTokens } = get();
-            try {
-                localStorage.setItem(
-                    STORAGE_KEY,
-                    JSON.stringify({
-                        selectedTemplateId,
-                        cvData,
-                        cvName,
-                        designTokens,
-                        timestamp: Date.now(),
-                    }),
-                );
-            } catch {
-                // storage full
-            }
+            localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify({
+                    selectedTemplateId,
+                    cvData,
+                    cvName,
+                    designTokens,
+                    timestamp: Date.now(),
+                }),
+            );
         },
     })),
 );
@@ -311,21 +307,27 @@ export const useCVBuilderStore = create<CVBuilderState>()(
 /*  Autosave subscriber                                        */
 /* ─────────────────────────────────────────────────────────── */
 
-let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
-
 export function initBuilderAutosave() {
-    return useCVBuilderStore.subscribe(
+    let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const unsubscribe = useCVBuilderStore.subscribe(
         (s) => ({ cvData: s.cvData, designTokens: s.designTokens, cvName: s.cvName }),
         () => {
             const { setAutosaveStatus, saveToStorage } = useCVBuilderStore.getState();
             setAutosaveStatus("saving");
 
             if (autosaveTimer) clearTimeout(autosaveTimer);
+            if (idleTimer) clearTimeout(idleTimer);
             autosaveTimer = setTimeout(() => {
+                autosaveTimer = null;
                 try {
                     saveToStorage();
                     setAutosaveStatus("saved");
-                    setTimeout(() => setAutosaveStatus("idle"), 2000);
+                    idleTimer = setTimeout(() => {
+                        idleTimer = null;
+                        setAutosaveStatus("idle");
+                    }, 2000);
                 } catch {
                     setAutosaveStatus("error");
                 }
@@ -333,4 +335,10 @@ export function initBuilderAutosave() {
         },
         { equalityFn: (a, b) => a.cvData === b.cvData && a.designTokens === b.designTokens && a.cvName === b.cvName },
     );
+
+    return () => {
+        unsubscribe();
+        if (autosaveTimer) clearTimeout(autosaveTimer);
+        if (idleTimer) clearTimeout(idleTimer);
+    };
 }

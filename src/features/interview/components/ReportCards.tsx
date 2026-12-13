@@ -50,7 +50,9 @@ interface SkillBarProps {
 }
 
 export function SkillBar({ skill, score, maxScore, delay }: SkillBarProps) {
-    const pct = (score / maxScore) * 100;
+    const safeMax = Number.isFinite(maxScore) && maxScore > 0 ? maxScore : 100;
+    const safeScore = Number.isFinite(score) ? Math.max(0, score) : 0;
+    const pct = Math.min(100, Math.max(0, (safeScore / safeMax) * 100));
     const getColor = () => {
         if (pct >= 80) return "bg-emerald-500";
         if (pct >= 60) return "bg-[#22c55e]";

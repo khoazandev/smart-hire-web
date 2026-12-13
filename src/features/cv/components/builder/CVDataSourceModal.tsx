@@ -67,18 +67,24 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
     const [progressText, setProgressText] = React.useState("");
     const [errorMsg, setErrorMsg] = React.useState("");
     const fileInputRef = React.useRef<HTMLInputElement>(null);
-    const progressIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
+    const progressIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+    const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Cleanup on unmount
     React.useEffect(() => {
         return () => {
             if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+            if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
         };
     }, []);
 
     // Reset state when modal opens
     React.useEffect(() => {
         if (isOpen) {
+            if (closeTimerRef.current) {
+                clearTimeout(closeTimerRef.current);
+                closeTimerRef.current = null;
+            }
             setSelectedSource(null);
             setPhase("select");
             setUploadProgress(0);
@@ -90,7 +96,7 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
     /* ── Manual ─────────────────────────────────────────── */
     const handleManual = () => {
         setSelectedSource("manual");
-        setTimeout(() => {
+        closeTimerRef.current = setTimeout(() => {
             const sampleData = getMockDataForTemplate(selectedTemplateId || "modern-tech");
             setCvData(sampleData);
             onClose();
@@ -127,7 +133,7 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
             setCvData(cvData);
 
             // Short delay for UX feedback
-            setTimeout(() => {
+            closeTimerRef.current = setTimeout(() => {
                 onClose();
                 setSelectedSource(null);
                 setPhase("select");
@@ -141,8 +147,7 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
 
     /* ── Upload + AI Parse ──────────────────────────────── */
     const handleUpload = () => {
-        setSelectedSource("upload");
-        // Trigger file picker
+        // Trigger file picker first — only lock selectedSource once a file is chosen (canceling OS picker does not fire onChange)
         fileInputRef.current?.click();
     };
 
@@ -155,6 +160,8 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
             setSelectedSource(null);
             return;
         }
+
+        setSelectedSource("upload");
 
 
         // Validate file
@@ -199,7 +206,7 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
                 const cvData = mapOnboardingCvToCVData(parseRes.data);
                 setCvData(cvData);
 
-                setTimeout(() => {
+                closeTimerRef.current = setTimeout(() => {
                     onClose();
                     setSelectedSource(null);
                     setPhase("select");
@@ -243,7 +250,16 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
     };
 
     const isProcessing = phase === "loading-profile" || phase === "uploading";
-    const isBusy = isProcessing || selectedSource === "upload"; // block close while file picker is open
+    const isBusy = isProcessing;
+
+    React.useEffect(() => {
+        if (!isOpen || isBusy) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onClose();
+        };
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [isOpen, isBusy, onClose]);
 
     return (
         <AnimatePresence>
@@ -256,6 +272,9 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
                     onClick={!isBusy ? onClose : undefined}
                 >
                     <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Chọn nguồn dữ liệu CV"
                         initial={{ opacity: 0, scale: 0.9, y: 20 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.9, y: 20 }}
@@ -277,6 +296,8 @@ export function CVDataSourceModal({ isOpen, onClose }: CVDataSourceModalProps) {
                                         </p>
                                     </div>
                                     <button
+                                        type="button"
+                                        aria-label="Đóng hộp thoại"
                                         onClick={onClose}
                                         className="p-2 rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
                                     >

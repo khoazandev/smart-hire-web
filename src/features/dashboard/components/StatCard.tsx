@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { LucideIcon,TrendingUp } from "lucide-react";
+import { LucideIcon,TrendingDown,TrendingUp } from "lucide-react";
 
 interface Props {
     title: string;
@@ -48,7 +48,7 @@ export function StatCard({ title, value, subtitle, icon: Icon, iconBg, trend }: 
                                 : "bg-[rgba(255,86,48,0.1)] text-[#DC2626] border border-[rgba(255,86,48,0.2)] dark:bg-[rgba(255,86,48,0.2)] dark:text-[#FF6B4A] dark:border-[rgba(255,86,48,0.3)]"
                         )}
                     >
-                        <TrendingUp className="w-3.5 h-3.5" />
+                        {trend.positive ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
                         {trend.value}
                     </span>
                 )}

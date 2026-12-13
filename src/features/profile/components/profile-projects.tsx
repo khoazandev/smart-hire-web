@@ -1,3 +1,4 @@
+import { toSafeHttpUrl } from "@/shared/utils/sanitize";
 import { FolderGit2,Link as LinkIcon } from "lucide-react";
 import { Project } from "../types/profile";
 
@@ -29,16 +30,21 @@ export function ProfileProjects({ projects }: ProfileProjectsProps) {
                   {project.projectName}
                 </h3>
               </div>
-              {project.link && (
-                <a
-                  href={project.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-[#1C252E] border border-[rgba(145,158,171,0.2)] dark:border-white/10 text-[#637381] dark:text-[#919EAB] hover:text-purple-500 hover:border-purple-500/50 hover:bg-purple-500/5 transition-all shadow-sm"
-                >
-                  <LinkIcon className="w-4 h-4" />
-                </a>
-              )}
+              {(() => {
+                const safeProjectLink = toSafeHttpUrl(project.link);
+                if (!safeProjectLink) return null;
+                return (
+                  <a
+                    href={safeProjectLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Mở liên kết dự án ${project.projectName}`}
+                    className="shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-[#1C252E] border border-[rgba(145,158,171,0.2)] dark:border-white/10 text-[#637381] dark:text-[#919EAB] hover:text-purple-500 hover:border-purple-500/50 hover:bg-purple-500/5 transition-all shadow-sm"
+                  >
+                    <LinkIcon className="w-4 h-4" />
+                  </a>
+                );
+              })()}
             </div>
 
             <div className="text-[12px] font-semibold tracking-wide uppercase text-[#919EAB] dark:text-[#637381] mb-3">

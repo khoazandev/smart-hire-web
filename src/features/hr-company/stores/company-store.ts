@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/shared/lib/api-error';
 import { create } from 'zustand';
 import { companyApi } from '../api/company-api';
 import { Company,DEFAULT_COMPANY,type SocialLink } from '../types/company';
@@ -36,7 +37,7 @@ export const useCompanyStore = create<CompanyStore>((set, get) => ({
                         name: res.name,
                         industry: res.industry || '',
                         size: (res.companySize as Company['size']) || 'STARTUP',
-                        location: res.address || '',
+                        location: res.city || res.address || '',
                         address: res.address || '',
                         about: res.description || '',
                         website: res.website || '',
@@ -51,9 +52,11 @@ export const useCompanyStore = create<CompanyStore>((set, get) => ({
                         coverUrl: res.coverUrl || undefined,
                     }
                 });
+            } else {
+                set({ company: DEFAULT_COMPANY });
             }
-        } catch {
-            set({ error: 'Failed to fetch company data' });
+        } catch (err) {
+            set({ error: getErrorMessage(err, 'Không thể tải thông tin công ty') });
         } finally {
             set({ isLoading: false });
         }
@@ -71,7 +74,7 @@ export const useCompanyStore = create<CompanyStore>((set, get) => ({
                 website: companyToSave.website,
                 industry: companyToSave.industry,
                 companySize: companyToSave.size,
-                address: companyToSave.location,
+                address: companyToSave.address || companyToSave.location,
                 city: companyToSave.location,
                 tagline: companyToSave.tagline,
                 email: companyToSave.email,
@@ -82,46 +85,49 @@ export const useCompanyStore = create<CompanyStore>((set, get) => ({
                 socialLinks: companyToSave.socialLinks,
                 coverUrl: companyToSave.coverUrl,
             };
-            if (companyToSave.id) {
+            if (companyToSave.id && Number.isFinite(Number(companyToSave.id))) {
                 await companyApi.updateCompany(Number(companyToSave.id), payload);
                 if (directUpdates) {
-                    set({ company: companyToSave });
+                    set((state) => ({ company: { ...state.company, ...directUpdates } }));
                 }
             } else {
                 const res = await companyApi.createCompany(payload);
-                set({ company: { ...companyToSave, id: res.id.toString() }});
+                set((state) => ({ company: { ...state.company, ...directUpdates, id: res.id.toString() } }));
             }
             set({ isEditing: false });
-        } catch {
-            set({ error: 'Failed to save company data' });
+        } catch (err) {
+            set({ error: getErrorMessage(err, 'Không thể lưu thông tin công ty') });
+            throw err;
         } finally {
             set({ isLoading: false });
         }
     },
 
     uploadLogo: async (file: File) => {
-        const { company } = get();
-        if (!company.id) return;
+        const companyId = Number(get().company.id);
+        if (!Number.isFinite(companyId) || companyId <= 0) return;
         set({ isLoading: true, error: null });
         try {
-            const res = await companyApi.uploadLogo(Number(company.id), file);
-            set({ company: { ...company, logoUrl: res.logoUrl || undefined } });
-        } catch {
-            set({ error: 'Failed to upload logo' });
+            const res = await companyApi.uploadLogo(companyId, file);
+            set((state) => ({ company: { ...state.company, logoUrl: res.logoUrl || undefined } }));
+        } catch (err) {
+            set({ error: getErrorMessage(err, 'Không thể tải logo lên') });
+            throw err;
         } finally {
             set({ isLoading: false });
         }
     },
 
     uploadCover: async (file: File) => {
-        const { company } = get();
-        if (!company.id) return;
+        const companyId = Number(get().company.id);
+        if (!Number.isFinite(companyId) || companyId <= 0) return;
         set({ isLoading: true, error: null });
         try {
-            const res = await companyApi.uploadCover(Number(company.id), file);
-            set({ company: { ...company, coverUrl: res.coverUrl || undefined } });
-        } catch {
-            set({ error: 'Failed to upload cover' });
+            const res = await companyApi.uploadCover(companyId, file);
+            set((state) => ({ company: { ...state.company, coverUrl: res.coverUrl || undefined } }));
+        } catch (err) {
+            set({ error: getErrorMessage(err, 'Không thể tải ảnh bìa lên') });
+            throw err;
         } finally {
             set({ isLoading: false });
         }

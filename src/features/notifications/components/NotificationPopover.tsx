@@ -48,8 +48,9 @@ const ICON_CONFIG: Record<string, { icon: LucideIcon; color: string; bg: string 
 };
 
 function formatTimeAgo(dateStr: string): string {
-    const now = new Date();
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return "";
+    const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
@@ -65,24 +66,44 @@ function formatTimeAgo(dateStr: string): string {
 interface NotificationPopoverProps {
     readonly isOpen: boolean;
     readonly onClose: () => void;
+    readonly triggerRef?: React.RefObject<HTMLElement | null>;
 }
 
-export function NotificationPopover({ isOpen, onClose }: NotificationPopoverProps) {
-    const { notifications, unreadCount, markAsRead, markAllAsRead, isLoading } = useNotificationStore();
+export function NotificationPopover({ isOpen, onClose, triggerRef }: NotificationPopoverProps) {
+    const { notifications, unreadCount, markAsRead, markAllAsRead, fetchNotifications, isLoading, error } = useNotificationStore();
     const popoverRef = useRef<HTMLDivElement>(null);
+    const prevOpenRef = useRef(false);
 
-    // Close when clicking outside
+    // Fetch notifications once per open transition when list is empty (avoids infinite loop on empty/error)
     useEffect(() => {
+        if (isOpen && !prevOpenRef.current && notifications.length === 0) {
+            void fetchNotifications(0);
+        }
+        prevOpenRef.current = isOpen;
+    }, [isOpen, notifications.length, fetchNotifications]);
+
+    // Close when clicking outside (ignoring trigger button so toggle works) or pressing Escape
+    useEffect(() => {
+        if (!isOpen) return;
         function handleClickOutside(event: MouseEvent) {
-            if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+            const target = event.target as Node;
+            if (triggerRef?.current?.contains(target)) return;
+            if (popoverRef.current && !popoverRef.current.contains(target)) {
                 onClose();
             }
         }
-        if (isOpen) {
-            document.addEventListener("mousedown", handleClickOutside);
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                onClose();
+            }
         }
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, [isOpen, onClose]);
+        document.addEventListener("mousedown", handleClickOutside);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [isOpen, onClose, triggerRef]);
 
     const displayNotifications = notifications.slice(0, 5);
 
@@ -91,6 +112,8 @@ export function NotificationPopover({ isOpen, onClose }: NotificationPopoverProp
             {isOpen && (
                 <motion.div
                     ref={popoverRef}
+                    role="dialog"
+                    aria-label="Danh sách thông báo"
                     initial={{ opacity: 0, scale: 0.95, y: 10 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -112,7 +135,9 @@ export function NotificationPopover({ isOpen, onClose }: NotificationPopoverProp
                         </div>
                         {unreadCount > 0 && (
                             <button 
+                                type="button"
                                 onClick={() => markAllAsRead()}
+                                aria-label="Đánh dấu tất cả đã đọc"
                                 className="p-2 text-[#22c55e] hover:bg-[#22c55e]/10 rounded-full transition-colors group"
                                 title="Đánh dấu tất cả đã đọc"
                             >
@@ -127,6 +152,17 @@ export function NotificationPopover({ isOpen, onClose }: NotificationPopoverProp
                             <div className="flex flex-col items-center justify-center py-12 space-y-3">
                                 <div className="w-8 h-8 border-2 border-[#22c55e] border-t-transparent rounded-full animate-spin" />
                                 <span className="text-sm text-[#637381]">Đang tải...</span>
+                            </div>
+                        ) : error && displayNotifications.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-12 px-4 text-center space-y-3">
+                                <p className="text-sm font-medium text-red-500">{error}</p>
+                                <button
+                                    type="button"
+                                    onClick={() => void fetchNotifications(0)}
+                                    className="px-4 py-1.5 rounded-full bg-[#22c55e] text-white text-xs font-semibold hover:bg-[#16a34a]"
+                                >
+                                    Thử lại
+                                </button>
                             </div>
                         ) : displayNotifications.length > 0 ? (
                             <div className="divide-y divide-[rgba(145,158,171,0.08)] dark:divide-white/[0.04]">
@@ -187,10 +223,18 @@ function NotificationItem({
 
     return (
         <motion.div
+            role="button"
+            tabIndex={0}
             initial={{ opacity: 0, x: 10 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: index * 0.05 }}
             onClick={onClick}
+            onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onClick();
+                }
+            }}
             className={cn(
                 "flex items-start gap-4 p-4 cursor-pointer transition-all relative overflow-hidden",
                 "hover:bg-[rgba(145,158,171,0.06)] dark:hover:bg-white/[0.04]",

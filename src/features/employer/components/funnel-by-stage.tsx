@@ -65,7 +65,23 @@ export default function FunnelByStage({
     readonly stages?: FunnelStage[];
     readonly title?: string;
 }) {
-    const maxCount = Math.max(...stages.map((s) => s.count));
+    const findStageCount = (id: string) =>
+        stages.find((s) => s.id.toLowerCase() === id)?.count;
+    const maxCount = Math.max(0, ...stages.map((s) => s.count));
+    const appliedCount = findStageCount("applied") ?? stages[0]?.count ?? 0;
+    const screenedOrInterviewCount =
+        findStageCount("screened") ??
+        findStageCount("interview") ??
+        stages[1]?.count ??
+        0;
+    const offerOrInterviewCount =
+        findStageCount("offer") ??
+        findStageCount("interview") ??
+        0;
+    const hiredCount = findStageCount("hired") ?? 0;
+    const hireRate = appliedCount > 0 ? Math.round((hiredCount / appliedCount) * 100) : 0;
+    const screenRate = appliedCount > 0 ? Math.round((screenedOrInterviewCount / appliedCount) * 100) : 0;
+    const offerAcceptRate = offerOrInterviewCount > 0 ? Math.round((hiredCount / offerOrInterviewCount) * 100) : 0;
 
     return (
         <div className="bg-white dark:bg-[#1C252E] rounded-2xl border border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] shadow-sm p-5">
@@ -81,7 +97,7 @@ export default function FunnelByStage({
             <div className="space-y-0">
                 {stages.map((stage, i) => {
                     const Icon = stage.icon;
-                    const barWidth = Math.max((stage.count / maxCount) * 100, 8);
+                    const barWidth = maxCount > 0 && stage.count > 0 ? Math.max((stage.count / maxCount) * 100, 8) : 0;
                     const dropOff = i > 0 ? stages[i - 1].count - stage.count : 0;
 
                     return (
@@ -146,19 +162,19 @@ export default function FunnelByStage({
                 <div className="grid grid-cols-3 gap-3 text-center">
                     <div>
                         <p className="text-lg font-bold text-[#1C252E] dark:text-white">
-                            {stages.length > 0 ? Math.round((stages[stages.length - 1].count / stages[0].count) * 100) : 0}%
+                            {hireRate}%
                         </p>
                         <p className="text-[10px] text-[#919EAB]">Tỉ lệ tuyển</p>
                     </div>
                     <div>
                         <p className="text-lg font-bold text-[#1C252E] dark:text-white">
-                            {stages.length > 1 ? Math.round((stages[1].count / stages[0].count) * 100) : 0}%
+                            {screenRate}%
                         </p>
                         <p className="text-[10px] text-[#919EAB]">Qua sàng lọc</p>
                     </div>
                     <div>
                         <p className="text-lg font-bold text-[#1C252E] dark:text-white">
-                            {stages.length > 3 ? Math.round((stages[stages.length - 1].count / stages[stages.length - 2].count) * 100) : 0}%
+                            {offerAcceptRate}%
                         </p>
                         <p className="text-[10px] text-[#919EAB]">Accept offer</p>
                     </div>

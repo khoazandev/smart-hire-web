@@ -1,5 +1,6 @@
 "use client";
 
+import { toSafeHttpUrl } from '@/shared/utils/sanitize';
 import { ExternalLink } from 'lucide-react';
 import React from 'react';
 import { useEditableCV } from '../../hooks/useEditableCV';
@@ -246,13 +247,20 @@ export function MinimalCleanTemplate({ data, editable, onDataChange, sectionOrde
                     {personalInfo.location && (
                         <span className="flex items-center gap-1.5">{e.personalField('location')}</span>
                     )}
-                    {personalInfo.socials?.map(social => (
-                        <span key={social.id} className="flex items-center gap-1.5">
-                            <a href={`https://${social.url}`} target="_blank" rel="noopener noreferrer" className="hover:text-gray-900 border-b border-gray-200 hover:border-gray-900 transition-all">
-                                {social.url}
-                            </a>
-                        </span>
-                    ))}
+                    {personalInfo.socials?.map(social => {
+                        const safeSocialUrl = toSafeHttpUrl(social.url);
+                        return (
+                            <span key={social.id} className="flex items-center gap-1.5">
+                                {safeSocialUrl ? (
+                                    <a href={safeSocialUrl} target="_blank" rel="noopener noreferrer" className="hover:text-gray-900 border-b border-gray-200 hover:border-gray-900 transition-all">
+                                        {social.url}
+                                    </a>
+                                ) : (
+                                    <span>{social.url}</span>
+                                )}
+                            </span>
+                        );
+                    })}
                 </div>
             </header>
             <div className="space-y-8">

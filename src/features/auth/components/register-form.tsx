@@ -21,6 +21,7 @@ import { getErrorMessage } from "@/shared/lib/api-error";
 import { Input } from "@/shared/components/ui/input";
 import { useToastHelpers } from "@/shared/components/ui/toast";
 import { useAuth } from "../hooks/use-auth";
+import { tokenStorage } from "../lib/token-storage";
 import { registerSchema,type RegisterSchema } from "../schemas/register-schema";
 import type { UserRole } from "../types/auth-types";
 interface RegisterFormProps {
@@ -58,11 +59,18 @@ export function RegisterForm({ role, onBack }: RegisterFormProps) {
             });
             
             const roleName = role === "candidate" ? "Ứng viên" : "Nhà tuyển dụng";
+            const isAutoLoggedIn = Boolean(tokenStorage.getAccessToken());
             toast.success(
                 "Đăng ký thành công!",
-                `Tài khoản ${roleName} đã được tạo. Vui lòng đăng nhập.`
+                isAutoLoggedIn
+                    ? `Chào mừng ${roleName} đến với SmartHire.`
+                    : `Tài khoản ${roleName} đã được tạo. Vui lòng đăng nhập.`
             );
-            router.push("/login");
+            if (isAutoLoggedIn) {
+                router.push(role === "candidate" ? "/dashboard/onboarding" : "/employer/onboarding");
+            } else {
+                router.push("/login");
+            }
         } catch (error: unknown) {
             const message = getErrorMessage(error, "Vui lòng thử lại sau.");
             toast.error("Đăng ký thất bại", message);
@@ -144,6 +152,7 @@ export function RegisterForm({ role, onBack }: RegisterFormProps) {
                         <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                             className="absolute right-3 top-[38px] text-[#919EAB] hover:text-[#637381] dark:hover:text-[#C4CDD5] transition-colors"
                         >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -166,6 +175,7 @@ export function RegisterForm({ role, onBack }: RegisterFormProps) {
                         <button
                             type="button"
                             onClick={() => setShowConfirm(!showConfirm)}
+                            aria-label={showConfirm ? "Ẩn mật khẩu xác nhận" : "Hiện mật khẩu xác nhận"}
                             className="absolute right-3 top-[38px] text-[#919EAB] hover:text-[#637381] dark:hover:text-[#C4CDD5] transition-colors"
                         >
                             {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -183,11 +193,11 @@ export function RegisterForm({ role, onBack }: RegisterFormProps) {
                         />
                         <span className="text-sm text-[#637381] dark:text-[#C4CDD5] group-hover:text-[#1C252E] dark:group-hover:text-white transition-colors">
                             Tôi đồng ý với{" "}
-                            <Link href="#" className="text-[#22C55E] hover:text-[#16A34A] font-medium">
+                            <Link href="/terms" className="text-[#22C55E] hover:text-[#16A34A] font-medium">
                                 Điều khoản sử dụng
                             </Link>{" "}
                             và{" "}
-                            <Link href="#" className="text-[#22C55E] hover:text-[#16A34A] font-medium">
+                            <Link href="/privacy" className="text-[#22C55E] hover:text-[#16A34A] font-medium">
                                 Chính sách bảo mật
                             </Link>
                         </span>

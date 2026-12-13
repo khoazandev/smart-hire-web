@@ -106,20 +106,26 @@ export function useJobFilters() {
 
   const toggleTag = useCallback(
     (tag: string) => {
-      setTagsState((prev) => {
-        const next = prev.includes(tag)
-          ? prev.filter((t) => t !== tag)
-          : [...prev, tag];
-        setPageState(1);
-        pushToUrl({ tags: next, page: 1 });
-        return next;
-      });
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      const next = tags.includes(tag)
+        ? tags.filter((t) => t !== tag)
+        : [...tags, tag];
+      setTagsState(next);
+      setPageState(1);
+      pushToUrl({ tags: next, page: 1 });
     },
-    [pushToUrl]
+    [tags, pushToUrl]
   );
 
   const setPage = useCallback(
     (p: number) => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
       setPageState(p);
       pushToUrl({ page: p });
     },
@@ -127,6 +133,10 @@ export function useJobFilters() {
   );
 
   const resetFilters = useCallback(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
     setKeywordState("");
     setLocationState("");
     setTagsState([]);

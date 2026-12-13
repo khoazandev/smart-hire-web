@@ -34,10 +34,10 @@ export function usePDFExport(
                 design: designTokens
             });
 
-            // Create object URL and open in a new tab for preview
+            // Create object URL and open in a new tab for preview, then revoke to prevent leaks
             const url = window.URL.createObjectURL(blob);
-            window.open(url, "_blank");
-            // Object URL is not revoked immediately to give the new tab time to load the PDF.
+            window.open(url, "_blank", "noopener,noreferrer");
+            window.setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
 
             addToast("Đã tạo bản xem trước PDF!", "success", 4000);
         } catch (error) {

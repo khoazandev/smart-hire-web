@@ -1,6 +1,8 @@
 "use client";
 
 import { Button } from "@/shared/components/ui/button";
+import { useToastHelpers } from "@/shared/components/ui/toast";
+import { toSafeHttpUrl } from "@/shared/utils/sanitize";
 import { motion } from "framer-motion";
 import { ExternalLink,Facebook,Globe,Linkedin,Plus,Twitter,X } from "lucide-react";
 import * as React from "react";
@@ -34,10 +36,16 @@ export function CompanySocialLinks({ socialLinks, onUpdate, editable = true }: C
         platform: "Website",
         url: "",
     });
+    const toast = useToastHelpers();
 
     const handleAdd = () => {
-        if (newLink.platform && newLink.url) {
-            onUpdate?.([...socialLinks, newLink as SocialLink]);
+        const safeUrl = toSafeHttpUrl(newLink.url);
+        if (!safeUrl) {
+            toast.error("Liên kết không hợp lệ", "Vui lòng nhập URL http:// hoặc https:// hợp lệ.");
+            return;
+        }
+        if (newLink.platform) {
+            onUpdate?.([...socialLinks, { platform: newLink.platform, url: safeUrl }]);
             setNewLink({ platform: "Website", url: "" });
             setIsAdding(false);
         }
@@ -124,36 +132,40 @@ export function CompanySocialLinks({ socialLinks, onUpdate, editable = true }: C
             {socialLinks.length > 0 ? (
                 <div className="flex flex-wrap gap-3">
                     {socialLinks.map((link, index) => {
-                        const Icon = PLATFORM_ICONS[link.platform];
-                        const color = PLATFORM_COLORS[link.platform];
+                        const Icon = PLATFORM_ICONS[link.platform] ?? Globe;
+                        const color = PLATFORM_COLORS[link.platform] ?? PLATFORM_COLORS.Website;
+                        const safeHref = toSafeHttpUrl(link.url);
+                        if (!safeHref) return null;
 
                         return (
-                            <motion.a
-                                key={index}
-                                href={link.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                            <motion.div
+                                key={`${link.platform}-${link.url}-${index}`}
                                 whileHover={{ scale: 1.05, y: -2 }}
                                 whileTap={{ scale: 0.98 }}
-                                className={`group relative flex items-center gap-2 px-4 py-2 bg-gradient-to-r ${color} rounded-full text-white font-medium shadow-lg hover:shadow-xl transition-shadow`}
+                                className="group relative inline-flex"
                             >
-                                <Icon className="w-4 h-4" />
-                                {link.platform}
-                                <ExternalLink className="w-3 h-3 opacity-70" />
+                                <a
+                                    href={safeHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`flex items-center gap-2 px-4 py-2 bg-gradient-to-r ${color} rounded-full text-white font-medium shadow-lg hover:shadow-xl transition-shadow`}
+                                >
+                                    <Icon className="w-4 h-4" />
+                                    {link.platform}
+                                    <ExternalLink className="w-3 h-3 opacity-70" />
+                                </a>
 
                                 {editable && (
                                     <button
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            handleRemove(index);
-                                        }}
-                                        className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity shadow-md hover:bg-red-600"
+                                        type="button"
+                                        aria-label={`Xóa liên kết ${link.platform}`}
+                                        onClick={() => handleRemove(index)}
+                                        className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shadow-md hover:bg-red-600"
                                     >
                                         <X className="w-3 h-3" />
                                     </button>
                                 )}
-                            </motion.a>
+                            </motion.div>
                         );
                     })}
                 </div>

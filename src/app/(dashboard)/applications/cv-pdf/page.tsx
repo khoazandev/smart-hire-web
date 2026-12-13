@@ -5,9 +5,9 @@ import { CVDesignPreviewWrapper } from "@/features/cv/components/CVDesignPreview
 import { useCVBuilderStore } from "@/features/cv/stores/cv-builder-store";
 import { mockCVVersions } from "@/features/cv/types/cv-versions";
 import { useSearchParams } from "next/navigation";
-import { useEffect,useState } from "react";
+import { Suspense,useEffect,useState } from "react";
 
-export default function CVApplicationViewer() {
+function CVApplicationViewerInner() {
     const searchParams = useSearchParams();
     const id = searchParams.get("id");
     
@@ -29,16 +29,10 @@ export default function CVApplicationViewer() {
     // Auto-trigger print dialog after layout settles
     useEffect(() => {
         if (!cv || !isLoaded) return;
-        
-        const triggerPrint = async () => {
-            // Wait for layouts, fonts, and images to settle completely
-            await new Promise((resolve) => setTimeout(resolve, 800));
-            
-            // Execute native browser PDF Print Engine for perfect A4 pagination
+        const timer = window.setTimeout(() => {
             window.print();
-        };
-        
-        triggerPrint();
+        }, 800);
+        return () => window.clearTimeout(timer);
     }, [cv, isLoaded]);
 
     if (!cv) {
@@ -98,5 +92,13 @@ export default function CVApplicationViewer() {
                 </CVDesignPreviewWrapper>
             </div>
         </div>
+    );
+}
+
+export default function CVApplicationViewer() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center bg-white">Đang tải...</div>}>
+            <CVApplicationViewerInner />
+        </Suspense>
     );
 }

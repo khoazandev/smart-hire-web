@@ -1,6 +1,5 @@
 import { AIJobSearchPage } from "@/features/landing/components/ai-job-search-page";
 import { ParticleBackground } from "@/shared/components/effects/ParticleBackground";
-import { Header } from "@/shared/components/layout/Header";
 
 export const metadata = {
     title: "AI Tìm Kiếm Việc Làm | SmartHire",
@@ -13,11 +12,9 @@ export default function AIJobSearchRoute() {
             <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
                 <ParticleBackground showRings={true} />
             </div>
-            <Header />
-
-            <main className="flex flex-col items-center w-full relative z-10">
+            <div className="flex flex-col items-center w-full relative z-10">
                 <AIJobSearchPage />
-            </main>
+            </div>
         </div>
     );
 }

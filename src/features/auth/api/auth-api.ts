@@ -42,6 +42,13 @@ export const authApi = {
         apiClient.post<AuthLoginResponse>("/auth/refresh-token", { refreshToken }),
 
     /**
+     * Exchange a one-time OAuth authorization code for access + refresh tokens.
+     * Hits POST /api/v1/auth/oauth/exchange with { code }.
+     */
+    exchangeOAuthCode: (code: string) =>
+        apiClient.post<AuthLoginResponse>("/auth/oauth/exchange", { code }),
+
+    /**
      * Request a password-reset email.
      * Backend sends an email with a reset link.
      */
@@ -61,7 +68,9 @@ export const authApi = {
      * Verify if a reset password token is valid and not expired.
      */
     verifyResetToken: (token: string) =>
-        apiClient.get<AuthMessageResponse>(`/auth/verify-reset-token?token=${token}`),
+        apiClient.get<AuthMessageResponse>("/auth/verify-reset-token", {
+            params: { token },
+        }),
 
     /**
      * Fetch current user profile using stored access token.
@@ -90,8 +99,6 @@ export const authApi = {
     uploadAvatar: (file: File) => {
         const formData = new FormData();
         formData.append("file", file);
-        return apiClient.post<UserResponse>("/users/me/avatar", formData, {
-            headers: { "Content-Type": "multipart/form-data" },
-        });
+        return apiClient.post<UserResponse>("/users/me/avatar", formData);
     },
 };
