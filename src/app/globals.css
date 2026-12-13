@@ -735,3 +735,13 @@ h1, h2, h3, h4, h5, h6 {
     print-color-adjust: exact !important;
   }
 }
+
+/* ─────────────────────────────────────────── */
+/*  Global Keyboard Focus Ring (A11y)          */
+/* ─────────────────────────────────────────── */
+@layer base {
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}

@@ -101,6 +101,7 @@ function SortableItem<T extends { id: string }>({
     const dragHandle = (
         <button
             type="button"
+            aria-label="Kéo để sắp xếp lại"
             className={cn(
                 "touch-none cursor-grab active:cursor-grabbing p-2 rounded-lg",
                 "text-gray-400 hover:text-gray-600 dark:hover:text-gray-300",

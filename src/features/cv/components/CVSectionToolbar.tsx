@@ -63,6 +63,7 @@ export function CVSectionToolbar({
                 <button
                     type="button"
                     title="Thêm mục con"
+                    aria-label="Thêm mục con"
                     onClick={handleAddClick}
                     className={cn(BTN, "text-green-400/80 hover:text-green-300 hover:bg-green-500/20")}
                 >
@@ -74,6 +75,7 @@ export function CVSectionToolbar({
             <button
                 type="button"
                 title="Ẩn mục này"
+                aria-label="Ẩn mục này"
                 onClick={fire("delete")}
                 className={cn(BTN, "text-red-400/80 hover:text-red-300 hover:bg-red-500/20")}
             >
@@ -86,6 +88,7 @@ export function CVSectionToolbar({
             <button
                 type="button"
                 title="Di chuyển lên"
+                aria-label="Di chuyển lên"
                 disabled={isFirst}
                 onClick={fire("moveUp")}
                 className={cn(BTN, "text-white/70 hover:text-white hover:bg-white/15")}
@@ -97,6 +100,7 @@ export function CVSectionToolbar({
             <button
                 type="button"
                 title="Di chuyển xuống"
+                aria-label="Di chuyển xuống"
                 disabled={isLast}
                 onClick={fire("moveDown")}
                 className={cn(BTN, "text-white/70 hover:text-white hover:bg-white/15")}

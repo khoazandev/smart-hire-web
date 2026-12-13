@@ -41,6 +41,7 @@ export function JobFilter({
             <div className="relative flex-1 group">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-[#919EAB] group-focus-within:text-[#22C55E] transition-colors duration-200" />
               <input
+                aria-label="Tìm công việc, kỹ năng, công ty"
                 placeholder="Tìm công việc, kỹ năng, công ty..."
                 className="w-full h-12 pl-11 pr-4 rounded-xl border border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] bg-white dark:bg-[#1C252E] text-[15px] text-[#1C252E] dark:text-white placeholder-[#919EAB] focus:border-[#22C55E] focus:ring-2 focus:ring-[#22C55E]/20 outline-none transition-all duration-200"
                 value={searchQuery}
@@ -50,6 +51,7 @@ export function JobFilter({
             <div className="relative flex-1 md:max-w-xs group">
               <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-[#919EAB] group-focus-within:text-[#22C55E] transition-colors duration-200" />
               <input
+                aria-label="Lọc theo địa điểm"
                 placeholder="Địa điểm (TP.HCM, Hà Nội...)"
                 className="w-full h-12 pl-11 pr-4 rounded-xl border border-[rgba(145,158,171,0.12)] dark:border-white/[0.08] bg-white dark:bg-[#1C252E] text-[15px] text-[#1C252E] dark:text-white placeholder-[#919EAB] focus:border-[#22C55E] focus:ring-2 focus:ring-[#22C55E]/20 outline-none transition-all duration-200"
                 value={locationQuery}

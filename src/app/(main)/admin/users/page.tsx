@@ -161,6 +161,7 @@ export default function UserManagementPage() {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <input
                             type="text"
+                            aria-label="Tìm người dùng theo tên, email hoặc công ty"
                             placeholder="Tìm theo tên, email, công ty..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}

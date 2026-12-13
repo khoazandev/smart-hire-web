@@ -74,7 +74,9 @@ export function TemplatePreviewModal({ template, isOpen, onClose, onSelect }: Te
                                 </div>
 
                                 <button
+                                    type="button"
                                     onClick={onClose}
+                                    aria-label="Đóng xem trước mẫu CV"
                                     className="p-2 rounded-xl hover:bg-[rgba(145,158,171,0.08)] dark:hover:bg-white/[0.06] transition-colors"
                                 >
                                     <X className="w-5 h-5 text-[#919EAB]" />

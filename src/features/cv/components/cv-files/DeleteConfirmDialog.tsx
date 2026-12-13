@@ -55,7 +55,9 @@ export function DeleteConfirmDialog({
                     >
                         {/* Close button */}
                         <button
+                            type="button"
                             onClick={onCancel}
+                            aria-label="Đóng hộp thoại xác nhận xóa"
                             className="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-100 transition-colors z-10"
                         >
                             <X className="w-5 h-5 text-gray-500" />

@@ -97,8 +97,9 @@ export default function EmployerOnboardingPage() {
 
                 <div className="relative group w-full md:w-80">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#919EAB] group-focus-within:text-green-500 transition-colors" />
-                    <input 
-                        type="text" 
+                    <input
+                        type="text"
+                        aria-label="Tìm ứng viên onboarding theo tên hoặc vị trí"
                         placeholder="Tìm theo tên hoặc vị trí..." 
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}

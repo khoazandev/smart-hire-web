@@ -106,7 +106,9 @@ export function EditableAvatar({
                 </span>
                 {src && (
                     <button
+                        type="button"
                         onClick={handleRemove}
+                        aria-label="Xóa ảnh đại diện"
                         className="absolute bottom-1 right-1 p-1 bg-red-500/80 rounded-full hover:bg-red-600 transition-colors"
                         title="Xóa ảnh"
                     >

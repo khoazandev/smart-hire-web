@@ -40,7 +40,9 @@ export function CVPreviewModal({
                         Tải xuống PDF
                     </button>
                     <button
+                        type="button"
                         onClick={onClose}
+                        aria-label="Đóng xem trước CV"
                         className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full transition-colors text-gray-500 dark:text-gray-400 hover:text-red-500"
                     >
                         <X className="w-6 h-6" />

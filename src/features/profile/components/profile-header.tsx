@@ -273,7 +273,9 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-bold text-[#1C252E] dark:text-white">Xem trước ảnh đại diện</h3>
                 <button
+                  type="button"
                   onClick={handleCancelAvatar}
+                  aria-label="Đóng xem trước ảnh đại diện"
                   className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[rgba(145,158,171,0.08)] text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white transition-colors"
                 >
                   <X className="w-5 h-5" />

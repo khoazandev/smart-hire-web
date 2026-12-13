@@ -192,7 +192,9 @@ export function DashboardSidebar({ collapsed, onToggle }: Props) {
 
                 {!collapsed && (
                     <button
+                        type="button"
                         onClick={onToggle}
+                        aria-label="Thu gọn thanh điều hướng"
                         className="w-8 h-8 rounded-xl flex items-center justify-center text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white hover:bg-[rgba(145,158,171,0.08)] transition-all"
                     >
                         <ChevronLeft className="w-4 h-4" />
@@ -248,7 +250,9 @@ export function DashboardSidebar({ collapsed, onToggle }: Props) {
             {collapsed && (
                 <div className="flex justify-center pb-4">
                     <button
+                        type="button"
                         onClick={onToggle}
+                        aria-label="Mở rộng thanh điều hướng"
                         className="w-9 h-9 rounded-xl flex items-center justify-center text-[#919EAB] hover:text-[#1C252E] dark:hover:text-white hover:bg-[rgba(145,158,171,0.08)] transition-all"
                     >
                         <ChevronRight className="w-4 h-4" />

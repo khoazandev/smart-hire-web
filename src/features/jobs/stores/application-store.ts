@@ -17,6 +17,8 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
 applicationApi,
+extractApplicationList,
+unwrapApiPayload,
 type ApplicationTrackingResponse,
 type ApplyPayload,
 type ApplyResponse,
@@ -85,13 +87,14 @@ export const useApplicationStore = create<ApplicationState>()(
         set({ isLoadingApplications: true, applicationsError: null });
 
         try {
-          const response = await applicationApi.list(0, 50);
-          
+          const response = await applicationApi.listMine();
+          const apps = extractApplicationList(response.data);
+
           const newAppliedJobIds = new Set<string>();
           const newApplicationDates: Record<string, string> = {};
           const newApplicationIdMap: Record<string, number> = {};
 
-          (response.data?.content ?? []).forEach((app) => {
+          apps.forEach((app) => {
             const jobIdStr = String(app.jobId);
             newAppliedJobIds.add(jobIdStr);
             newApplicationDates[jobIdStr] = app.appliedAt || new Date().toISOString();
@@ -99,7 +102,7 @@ export const useApplicationStore = create<ApplicationState>()(
           });
 
           set({
-            serverApplications: response.data?.content ?? [],
+            serverApplications: apps,
             appliedJobIds: Array.from(newAppliedJobIds),
             applicationDates: newApplicationDates,
             applicationIdMap: newApplicationIdMap,
@@ -127,7 +130,7 @@ export const useApplicationStore = create<ApplicationState>()(
 
         try {
           const response = await applicationApi.apply(payload);
-          const app = response.data;
+          const app = unwrapApiPayload(response.data);
 
           // Success — update local state
           const { appliedJobIds, applicationDates, applicationIdMap } = get();
@@ -205,7 +208,7 @@ export const useApplicationStore = create<ApplicationState>()(
       fetchMyApplications: async () => {
         try {
           const response = await applicationApi.listMine();
-          const apps = response.data;
+          const apps = extractApplicationList(response.data);
 
           const appliedJobIds: string[] = [];
           const applicationDates: Record<string, string> = {};

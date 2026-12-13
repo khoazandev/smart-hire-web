@@ -305,6 +305,7 @@ export function CVGalleryView() {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input
                             type="text"
+                            aria-label="Tìm kiếm mẫu CV"
                             placeholder="Tìm kiếm mẫu CV..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}

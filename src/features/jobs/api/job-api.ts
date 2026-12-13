@@ -29,7 +29,9 @@ export interface JobSearchParams {
 export const jobApi = {
   /**
    * Search public jobs with optional filters.
-   * Backend returns full list (no server-side pagination).
+   * Backend paginates (max 100/page, X-Total-Pages header); fetch every page
+   * so callers keep receiving the full list.
+   * ponytail: loads all pages up front; switch UI to server-side paging if job count grows large.
    */
   search: async (params: JobSearchParams = {}): Promise<JobResponse[]> => {
     const query = new URLSearchParams();
@@ -42,10 +44,18 @@ export const jobApi = {
     if (params.salaryMax != null)
       query.set("salaryMax", String(params.salaryMax));
 
-    const qs = query.toString();
-    const url = qs ? `/public/jobs?${qs}` : '/public/jobs';
-    const res = await apiClient.get<ApiWrapper<JobResponse[]>>(url);
-    return res.data.data;
+    query.set("size", "100");
+    const fetchPage = (page: number) => {
+      query.set("page", String(page));
+      return apiClient.get<ApiWrapper<JobResponse[]>>(`/public/jobs?${query}`);
+    };
+
+    const first = await fetchPage(0);
+    const totalPages = Number(first.headers["x-total-pages"]) || 1;
+    const rest = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, i) => fetchPage(i + 1))
+    );
+    return [first, ...rest].flatMap((res) => res.data.data ?? []);
   },
 
   /**

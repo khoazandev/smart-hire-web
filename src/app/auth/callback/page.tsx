@@ -19,7 +19,7 @@ import {
     tokenStorage,
 } from "@/features/auth/lib/token-storage";
 import { getSafeRedirectPath, withBasePath } from "@/shared/utils/sanitize";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 
 const VALID_ROLES = new Set(["candidate", "hr", "admin"]);
@@ -38,6 +38,7 @@ function Spinner() {
 }
 
 function CallbackInner() {
+    const router = useRouter();
     const params = useSearchParams();
     const hasRun = useRef(false);
 
@@ -75,7 +76,7 @@ function CallbackInner() {
         if (error || (!code && (!accessToken || !refreshToken))) {
             clearSessionCookie();
             tokenStorage.clearTokens();
-            window.location.href = `${withBasePath("/login")}?error=${encodeURIComponent(errorMessage)}`;
+            router.replace(`/login?error=${encodeURIComponent(errorMessage)}`);
             return;
         }
 
@@ -132,9 +133,9 @@ function CallbackInner() {
                 tokenStorage.clearTokens();
                 clearSessionCookie();
                 const msg = "Không thể xác thực phiên đăng nhập GitHub. Vui lòng thử lại.";
-                window.location.href = `${withBasePath("/login")}?error=${encodeURIComponent(msg)}`;
+                router.replace(`/login?error=${encodeURIComponent(msg)}`);
             });
-    }, [params]);
+    }, [params, router]);
 
     return <Spinner />;
 }

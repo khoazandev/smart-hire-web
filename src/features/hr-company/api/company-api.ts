@@ -21,17 +21,13 @@ export const companyApi = {
     uploadLogo: async (id: number, file: File): Promise<CompanyResponse> => {
         const formData = new FormData();
         formData.append('file', file);
-        const response = await apiClient.post(`/companies/${id}/logo`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const response = await apiClient.post(`/companies/${id}/logo`, formData);
         return response.data.data;
     },
     uploadCover: async (id: number, file: File): Promise<CompanyResponse> => {
         const formData = new FormData();
         formData.append('file', file);
-        const response = await apiClient.post(`/companies/${id}/cover`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const response = await apiClient.post(`/companies/${id}/cover`, formData);
         return response.data.data;
     },
     deleteCompany: async (id: number): Promise<void> => {

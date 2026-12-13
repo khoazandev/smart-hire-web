@@ -190,6 +190,7 @@ export function CVEditorView() {
                         <span className="text-green-500 text-lg">📄</span>
                         <input
                             type="text"
+                            aria-label="Tên CV"
                             value={cvName}
                             onChange={(e) => setCvName(e.target.value)}
                             className="bg-transparent border-none outline-none text-sm font-bold text-gray-800 dark:text-white w-48 focus:ring-0"

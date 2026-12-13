@@ -24,16 +24,16 @@ export default function ContactPage() {
                     <h2 className="text-xl font-bold text-[#1C252E] dark:text-white mb-6">Gửi tin nhắn</h2>
                     <form className="space-y-5">
                         <div>
-                            <label className="block text-sm font-semibold text-[#1C252E] dark:text-white mb-1.5">Họ và tên</label>
-                            <input type="text" placeholder="Nhập họ và tên" className="w-full px-4 py-3 rounded-xl border border-[rgba(145,158,171,0.32)] dark:border-white/10 bg-transparent text-[#1C252E] dark:text-white placeholder:text-[#919EAB] focus:outline-none focus:border-[#22C55E] focus:ring-2 focus:ring-[#22C55E]/20 transition-all text-sm" />
+                            <label htmlFor="contact-full-name" className="block text-sm font-semibold text-[#1C252E] dark:text-white mb-1.5">Họ và tên</label>
+                            <input id="contact-full-name" type="text" placeholder="Nhập họ và tên" className="w-full px-4 py-3 rounded-xl border border-[rgba(145,158,171,0.32)] dark:border-white/10 bg-transparent text-[#1C252E] dark:text-white placeholder:text-[#919EAB] focus:outline-none focus:border-[#22C55E] focus:ring-2 focus:ring-[#22C55E]/20 transition-all text-sm" />
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold text-[#1C252E] dark:text-white mb-1.5">Email</label>
-                            <input type="email" placeholder="email@example.com" className="w-full px-4 py-3 rounded-xl border border-[rgba(145,158,171,0.32)] dark:border-white/10 bg-transparent text-[#1C252E] dark:text-white placeholder:text-[#919EAB] focus:outline-none focus:border-[#22C55E] focus:ring-2 focus:ring-[#22C55E]/20 transition-all text-sm" />
+                            <label htmlFor="contact-email" className="block text-sm font-semibold text-[#1C252E] dark:text-white mb-1.5">Email</label>
+                            <input id="contact-email" type="email" placeholder="email@example.com" className="w-full px-4 py-3 rounded-xl border border-[rgba(145,158,171,0.32)] dark:border-white/10 bg-transparent text-[#1C252E] dark:text-white placeholder:text-[#919EAB] focus:outline-none focus:border-[#22C55E] focus:ring-2 focus:ring-[#22C55E]/20 transition-all text-sm" />
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold text-[#1C252E] dark:text-white mb-1.5">Nội dung</label>
-                            <textarea rows={5} placeholder="Viết nội dung tin nhắn..." className="w-full px-4 py-3 rounded-xl border border-[rgba(145,158,171,0.32)] dark:border-white/10 bg-transparent text-[#1C252E] dark:text-white placeholder:text-[#919EAB] focus:outline-none focus:border-[#22C55E] focus:ring-2 focus:ring-[#22C55E]/20 transition-all text-sm resize-none" />
+                            <label htmlFor="contact-message" className="block text-sm font-semibold text-[#1C252E] dark:text-white mb-1.5">Nội dung</label>
+                            <textarea id="contact-message" rows={5} placeholder="Viết nội dung tin nhắn..." className="w-full px-4 py-3 rounded-xl border border-[rgba(145,158,171,0.32)] dark:border-white/10 bg-transparent text-[#1C252E] dark:text-white placeholder:text-[#919EAB] focus:outline-none focus:border-[#22C55E] focus:ring-2 focus:ring-[#22C55E]/20 transition-all text-sm resize-none" />
                         </div>
                         <button type="button" className="w-full py-3 rounded-xl bg-gradient-to-r from-[#22C55E] to-[#16A34A] text-white font-semibold text-sm shadow-lg shadow-[#22C55E]/25 hover:shadow-[#22C55E]/40 hover:-translate-y-0.5 transition-all">
                             Gửi tin nhắn

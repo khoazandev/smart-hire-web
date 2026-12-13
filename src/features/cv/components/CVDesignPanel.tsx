@@ -73,7 +73,9 @@ export function CVDesignPanel({ design, onSectionClick }: CVDesignPanelProps) {
 
                 {/* Reset button */}
                 <button
+                    type="button"
                     onClick={resetTokens}
+                    aria-label="Đặt lại về mặc định"
                     className="ml-auto p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
                     title="Đặt lại về mặc định"
                 >

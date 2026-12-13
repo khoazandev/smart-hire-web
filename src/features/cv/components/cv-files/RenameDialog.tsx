@@ -78,7 +78,9 @@ export function RenameDialog({
                     >
                         {/* Close button */}
                         <button
+                            type="button"
                             onClick={onCancel}
+                            aria-label="Đóng hộp thoại đổi tên"
                             className="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-100 transition-colors z-10"
                         >
                             <X className="w-5 h-5 text-gray-500" />
@@ -110,10 +112,11 @@ export function RenameDialog({
 
                             {/* Input */}
                             <div className="mb-6">
-                                <label className="block text-sm font-medium text-green-800 mb-2">
+                                <label htmlFor="rename-cv-input" className="block text-sm font-medium text-green-800 mb-2">
                                     Tên CV
                                 </label>
                                 <input
+                                    id="rename-cv-input"
                                     ref={inputRef}
                                     type="text"
                                     value={newName}

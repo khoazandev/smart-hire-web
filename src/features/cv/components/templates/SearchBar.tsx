@@ -64,6 +64,7 @@ export function SearchBar({ value, onChange, placeholder = "Tìm kiếm trong h�
 
                     <input
                         type="text"
+                        aria-label={placeholder}
                         value={value}
                         onChange={(e) => onChange(e.target.value)}
                         onFocus={() => setIsFocused(true)}

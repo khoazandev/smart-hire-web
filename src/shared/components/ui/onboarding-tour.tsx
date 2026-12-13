@@ -145,7 +145,9 @@ export function OnboardingTour({ onComplete }: OnboardingTourProps) {
 
                                 {/* Close button */}
                                 <button
+                                    type="button"
                                     onClick={handleSkip}
+                                    aria-label="Đóng hướng dẫn"
                                     className="absolute top-4 right-4 p-2 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
                                 >
                                     <X className="w-5 h-5" />

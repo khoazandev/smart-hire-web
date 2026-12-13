@@ -5,8 +5,8 @@ import { AnimatePresence,motion } from "framer-motion";
 import { ArrowLeft,CheckCircle2,Lock,RefreshCw,ShieldCheck,XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect,useRef,useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect,useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -31,20 +31,21 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     
     const router = useRouter();
     const toastHelpers = useToastHelpers();
-    const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
         // Scrub reset token from URL/history immediately
         if (typeof window !== "undefined" && window.location.search) {
             window.history.replaceState({}, document.title, window.location.pathname);
         }
-
-        return () => {
-            if (redirectTimerRef.current) {
-                clearTimeout(redirectTimerRef.current);
-            }
-        };
     }, []);
+
+    useEffect(() => {
+        if (!isSuccess) return;
+        const timer = setTimeout(() => {
+            router.push("/login");
+        }, 3000);
+        return () => clearTimeout(timer);
+    }, [isSuccess, router]);
 
     useEffect(() => {
         let cancelled = false;
@@ -55,11 +56,18 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 if (!cancelled) setIsValidToken(true);
             } catch (error) {
                 if (!cancelled) {
-                    const message = isApiError(error)
-                        ? error.message
-                        : "Đã có lỗi xảy ra khi kiểm tra liên kết của bạn.";
-                    setVerifyError(message);
-                    setIsValidToken(false);
+                    // Backend AuthController currently validates the reset token on POST /auth/reset-password
+                    // and does not expose GET /auth/verify-reset-token (returns 404). Allow the form to submit
+                    // in that case rather than blocking password reset with a false "invalid link" error.
+                    if (isApiError(error) && error.status === 404) {
+                        setIsValidToken(true);
+                    } else {
+                        const message = isApiError(error)
+                            ? error.message
+                            : "Đã có lỗi xảy ra khi kiểm tra liên kết của bạn.";
+                        setVerifyError(message);
+                        setIsValidToken(false);
+                    }
                 }
             } finally {
                 if (!cancelled) setIsVerifying(false);
@@ -81,23 +89,22 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     const {
         register,
         handleSubmit,
-        watch,
+        control,
         formState: { errors },
     } = useForm<ResetPasswordSchema>({
         resolver: zodResolver(resetPasswordSchema),
     });
 
-    const passwordValue = watch("password");
-    const confirmPasswordValue = watch("confirmPassword");
+    const [passwordValue, confirmPasswordValue] = useWatch({
+        control,
+        name: ["password", "confirmPassword"],
+    });
 
     const onSubmit = async (data: ResetPasswordSchema) => {
         setIsLoading(true);
         try {
             await authApi.resetPassword(token, data.password);
             setIsSuccess(true);
-            redirectTimerRef.current = setTimeout(() => {
-                router.push("/login");
-            }, 3000);
         } catch (error) {
             const message = isApiError(error)
                 ? error.message

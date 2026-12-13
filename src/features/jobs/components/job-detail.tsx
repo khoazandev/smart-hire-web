@@ -161,7 +161,11 @@ export function JobDetail({ job }: JobDetailProps) {
                                     />
                                     {isSaved ? "Đã lưu" : "Lưu"}
                                 </button>
-                                <button className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[14px] font-medium transition-colors border bg-white dark:bg-[#1C252E] border-[#919EAB]/20 text-[#637381] dark:text-[#919EAB] hover:border-[#919EAB]/40">
+                                <button
+                                    type="button"
+                                    aria-label="Chia sẻ tin tuyển dụng"
+                                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[14px] font-medium transition-colors border bg-white dark:bg-[#1C252E] border-[#919EAB]/20 text-[#637381] dark:text-[#919EAB] hover:border-[#919EAB]/40"
+                                >
                                     <Share2 size={16} />
                                 </button>
                             </div>

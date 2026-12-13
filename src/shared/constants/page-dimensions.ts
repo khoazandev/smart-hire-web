@@ -2,7 +2,7 @@
  * A4 page dimensions — single source of truth for preview, export, and print CSS.
  *
  * widthPx / heightPx  → used by CVPreviewPanel (fixed inner render size)
- * widthMm / heightMm  → used by export-to-pdf (html2canvas / jspdf)
+ * widthMm / heightMm  → used by export-to-pdf (html-to-image / jspdf)
  * exportPixelRatio     → device pixel ratio for high-DPI PDF capture
  */
 export const A4 = {

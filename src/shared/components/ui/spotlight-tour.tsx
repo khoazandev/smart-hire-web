@@ -447,7 +447,9 @@ function TooltipContent({
                     <div className="flex items-center gap-2">
                         {!isFirstStep && (
                             <button
+                                type="button"
                                 onClick={onPrev}
+                                aria-label="Bước trước"
                                 className="p-2 rounded-lg hover:bg-gray-200 transition-colors"
                             >
                                 <ChevronLeft className="w-4 h-4 text-gray-600" />

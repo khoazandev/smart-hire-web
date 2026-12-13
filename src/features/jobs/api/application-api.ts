@@ -11,7 +11,8 @@
  */
 
 import { apiClient } from "@/shared/lib/api-client";
-import type { PageResponse } from "@/shared/types/api";
+import { extractListPayload, unwrapApiPayload } from "@/shared/lib/api-unwrap";
+import type { ApiWrapper, PageResponse } from "@/shared/types/api";
 
 // ─── BE DTO mirrors ──────────────────────────────────────
 
@@ -79,37 +80,59 @@ export interface ApplicationTrackingDto {
   updatedAt: string;
 }
 
+export { unwrapApiPayload };
+
+export function extractApplicationList(
+  raw:
+    | ApplicationTrackingResponse[]
+    | ApiWrapper<ApplicationTrackingResponse[]>
+    | PageResponse<ApplicationTrackingResponse>
+    | ApiWrapper<PageResponse<ApplicationTrackingResponse>>
+    | null
+    | undefined
+): ApplicationTrackingResponse[] {
+  return extractListPayload<ApplicationTrackingResponse>(raw);
+}
+
 // ─── API Methods ─────────────────────────────────────────
 export const applicationApi = {
   /**
    * Submit a new application for a job.
+   * Matches BE: POST /api/v1/applications/apply -> ApiResponse<ApplicationResponse>
    */
   apply: (data: ApplyPayload) =>
-    apiClient.post<ApplyResponse>("/applications/apply", data),
+    apiClient.post<ApiWrapper<ApplyResponse> | ApplyResponse>("/applications/apply", data),
 
   /**
-   * List all applications for the current authenticated user (paginated).
+   * List all applications for the current authenticated candidate.
+   * Backend exposes GET /api/v1/applications/me (no GET /applications endpoint).
    */
-  list: (page = 0, size = 50) =>
-    apiClient.get<PageResponse<ApplicationTrackingResponse>>(
-      `/applications?page=${page}&size=${size}`
-    ),
+  list: (_page = 0, _size = 50) =>
+    apiClient.get<
+      ApiWrapper<ApplicationTrackingResponse[]> | PageResponse<ApplicationTrackingResponse>
+    >("/applications/me"),
 
   /**
    * List all applications for the current authenticated user (flat list).
+   * Matches BE: GET /api/v1/applications/me -> ApiResponse<List<ApplicationTrackingResponse>>
    */
   listMine: () =>
-    apiClient.get<ApplicationTrackingDto[]>("/applications/me"),
+    apiClient.get<ApiWrapper<ApplicationTrackingResponse[]> | ApplicationTrackingResponse[]>(
+      "/applications/me"
+    ),
 
   /**
-   * Get full detail (including stage history) for a single application.
+   * Get details for a single application.
+   * Matches BE: GET /api/v1/applications/{id} -> ApiResponse<ApplicationResponse>
    */
   getDetail: (id: number) =>
-    apiClient.get<ApplicationDetailResponse>(`/applications/${id}`),
+    apiClient.get<ApiWrapper<ApplicationDetailResponse> | ApplicationDetailResponse>(
+      `/applications/${id}`
+    ),
 
   /**
    * Withdraw (delete) an application by its application ID.
-   * @param applicationId — The application entity ID
+   * Matches BE: DELETE /api/v1/applications/{id} -> 204 No Content
    */
   withdraw: (applicationId: number) =>
     apiClient.delete<void>(`/applications/${applicationId}`),

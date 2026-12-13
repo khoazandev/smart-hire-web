@@ -74,16 +74,20 @@ function TimelineItem({
             {/* Action buttons on hover */}
             <div className="absolute top-0 right-0 gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity flex">
                 {onEdit && (
-                    <button 
+                    <button
+                        type="button"
                         onClick={onEdit}
+                        aria-label="Chỉnh sửa kinh nghiệm"
                         className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#1C252E] dark:bg-white text-white dark:text-[#1C252E] hover:bg-[#22C55E] hover:text-white transition-all"
                     >
                         <Pencil className="w-3.5 h-3.5" />
                     </button>
                 )}
                 {onDelete && (
-                    <button 
+                    <button
+                        type="button"
                         onClick={onDelete}
+                        aria-label="Xóa kinh nghiệm"
                         className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#FF5630]/10 text-[#FF5630] hover:bg-[#FF5630] hover:text-white transition-all"
                     >
                         <Trash2 className="w-3.5 h-3.5" />

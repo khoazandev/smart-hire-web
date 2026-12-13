@@ -127,7 +127,9 @@ export function LogoUpload({
             {/* Edit Button Corner Overlay */}
             {editable && (
                 <button
+                    type="button"
                     onClick={handleClick}
+                    aria-label="Đổi logo công ty"
                     className="absolute bottom-1 right-1 p-1.5 bg-white dark:bg-[#1C252E] rounded-full shadow border border-gray-200 dark:border-gray-700 text-gray-500 hover:text-green-500 transition-colors z-10"
                     title="Đổi Logo"
                 >

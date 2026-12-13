@@ -1,7 +1,3 @@
-// @ts-ignore
-import { toJpeg } from 'html-to-image';
-// @ts-ignore
-import jsPDF from 'jspdf';
 import { getTemplateManifest } from '../components/cv-templates';
 
 // ---------------------------------------------------------------------------
@@ -87,8 +83,12 @@ export const exportToPDF = async (
         // 3. Wait for fonts / images to settle
         await new Promise(resolve => setTimeout(resolve, 500));
 
-        // 4. Capture to JPEG via html-to-image to keep file size small (e.g. < 2MB)
+        // 4. Lazy-load heavy capture & PDF libraries only when user actually exports
         onProgress?.('Đang chụp ảnh CV...', 40);
+        const [{ toJpeg }, { default: jsPDF }] = await Promise.all([
+            import('html-to-image'),
+            import('jspdf'),
+        ]);
         const dataUrl = await toJpeg(clone, {
             quality,
             pixelRatio,

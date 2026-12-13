@@ -45,7 +45,7 @@ export const employerApplicantApi = {
           search: params.search,
           sortBy: params.sortBy,
           page: params.page,
-          limit: params.limit,
+          size: params.limit,
         },
       }
     );

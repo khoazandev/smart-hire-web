@@ -14,7 +14,7 @@
 import { clearSessionCookie, tokenStorage } from "@/features/auth/lib/token-storage";
 import { BASE_PATH, withBasePath } from "@/shared/utils/sanitize";
 import axios,{ type AxiosError,type InternalAxiosRequestConfig } from "axios";
-import { ApiError } from "./api-error";
+import { ApiError, type ApiErrorPayload, normalizeApiError } from "./api-error";
 
 // ─── Axios Instance ──────────────────────────────────────
 export const apiClient = axios.create({
@@ -98,7 +98,7 @@ apiClient.interceptors.response.use(
   (response) => response,
 
   // Error — normalize into ApiError, attempt refresh on 401
-  async (error: AxiosError<{ message?: string; errors?: Record<string, string[]> }>) => {
+  async (error: AxiosError<ApiErrorPayload>) => {
     // Network / timeout error (no response from server)
     if (!error.response) {
       return Promise.reject(
@@ -201,51 +201,8 @@ apiClient.interceptors.response.use(
       }
     }
 
-    // ── 403 — Forbidden ──────────────────────────────────
-    if (status === 403) {
-      return Promise.reject(
-        new ApiError("FORBIDDEN", 403, serverMessage ?? "Bạn không có quyền thực hiện thao tác này.")
-      );
-    }
-
-    // ── 422 — Validation errors ──────────────────────────
-    if (status === 422) {
-      return Promise.reject(
-        new ApiError(
-          "VALIDATION_ERROR",
-          422,
-          serverMessage ?? "Dữ liệu không hợp lệ.",
-          data?.errors
-        )
-      );
-    }
-
-    // ── 404 — Not Found ──────────────────────────────────
-    if (status === 404) {
-      return Promise.reject(
-        new ApiError("NOT_FOUND", 404, serverMessage ?? "Không tìm thấy dữ liệu.")
-      );
-    }
-
-    // ── 5xx — Server error ───────────────────────────────
-    if (status >= 500) {
-      return Promise.reject(
-        new ApiError(
-          "SERVER_ERROR",
-          status,
-          serverMessage ?? "Đã xảy ra lỗi máy chủ. Vui lòng thử lại sau."
-        )
-      );
-    }
-
-    // ── Other errors — generic ───────────────────────────
-    return Promise.reject(
-      new ApiError(
-        "UNKNOWN_ERROR",
-        status,
-        serverMessage ?? "Đã xảy ra lỗi không xác định."
-      )
-    );
+    // ── Normalize all other HTTP errors consistently via normalizeApiError ──
+    return Promise.reject(normalizeApiError(status, data));
   }
 );
 

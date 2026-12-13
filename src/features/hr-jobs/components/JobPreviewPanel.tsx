@@ -130,7 +130,9 @@ export function JobPreviewPanel({ onViewApplicants }: { onViewApplicants?: (job:
                             Xem trước tin tuyển dụng
                         </span>
                         <button
+                            type="button"
                             onClick={handleClose}
+                            aria-label="Đóng xem trước tin tuyển dụng"
                             className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
                         >
                             <X className="w-5 h-5" />

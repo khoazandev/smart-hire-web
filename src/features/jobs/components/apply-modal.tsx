@@ -651,8 +651,10 @@ function FormView({
           </div>
         </div>
         <button
+          type="button"
           onClick={onClose}
           disabled={isSubmitting}
+          aria-label="Đóng hộp thoại ứng tuyển"
           className="w-10 h-10 rounded-full hover:bg-[rgba(145,158,171,0.08)] flex items-center justify-center transition-colors disabled:opacity-50"
         >
           <X className="w-5 h-5 text-[#919EAB]" />

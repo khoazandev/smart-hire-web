@@ -4,7 +4,7 @@ import { getErrorMessage } from "@/shared/lib/api-error";
 import { cn } from "@/lib/utils";
 import { useToastHelpers } from "@/shared/components/ui/toast";
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useProfileStore } from "../stores/profile-store";
 
 /* ─── Form Field (Text Input) ─── */
@@ -18,12 +18,14 @@ interface FormFieldProps {
 }
 
 export function FormField({ label, value, type = "text", placeholder, disabled, onChange }: FormFieldProps) {
+    const id = useId();
     return (
         <div className="space-y-2">
-            <label className="block text-[13px] font-semibold text-[#637381] dark:text-[#919EAB]">
+            <label htmlFor={id} className="block text-[13px] font-semibold text-[#637381] dark:text-[#919EAB]">
                 {label}
             </label>
             <input
+                id={id}
                 type={type}
                 value={value || ""}
                 onChange={(e) => onChange?.(e.target.value)}
@@ -53,12 +55,14 @@ interface FormSelectProps {
 }
 
 export function FormSelect({ label, value, options, disabled, onChange }: FormSelectProps) {
+    const id = useId();
     return (
         <div className="space-y-2">
-            <label className="block text-[13px] font-semibold text-[#637381] dark:text-[#919EAB]">
+            <label htmlFor={id} className="block text-[13px] font-semibold text-[#637381] dark:text-[#919EAB]">
                 {label}
             </label>
             <select
+                id={id}
                 value={value || ""}
                 onChange={(e) => onChange?.(e.target.value)}
                 disabled={disabled}
@@ -90,14 +94,16 @@ interface FormTextareaProps {
 }
 
 export function FormTextarea({ label, value, placeholder, rows = 4, onChange }: FormTextareaProps) {
+    const id = useId();
     return (
         <div className="space-y-2">
             {label && (
-                <label className="block text-[13px] font-semibold text-[#637381] dark:text-[#919EAB]">
+                <label htmlFor={id} className="block text-[13px] font-semibold text-[#637381] dark:text-[#919EAB]">
                     {label}
                 </label>
             )}
             <textarea
+                id={id}
                 value={value || ""}
                 onChange={(e) => onChange?.(e.target.value)}
                 placeholder={placeholder || label}
