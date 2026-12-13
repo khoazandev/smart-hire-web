@@ -56,18 +56,11 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 if (!cancelled) setIsValidToken(true);
             } catch (error) {
                 if (!cancelled) {
-                    // Backend AuthController currently validates the reset token on POST /auth/reset-password
-                    // and does not expose GET /auth/verify-reset-token (returns 404). Allow the form to submit
-                    // in that case rather than blocking password reset with a false "invalid link" error.
-                    if (isApiError(error) && error.status === 404) {
-                        setIsValidToken(true);
-                    } else {
-                        const message = isApiError(error)
-                            ? error.message
-                            : "Đã có lỗi xảy ra khi kiểm tra liên kết của bạn.";
-                        setVerifyError(message);
-                        setIsValidToken(false);
-                    }
+                    const message = isApiError(error)
+                        ? error.message
+                        : "Đã có lỗi xảy ra khi kiểm tra liên kết của bạn.";
+                    setVerifyError(message);
+                    setIsValidToken(false);
                 }
             } finally {
                 if (!cancelled) setIsVerifying(false);
